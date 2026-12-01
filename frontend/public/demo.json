@@ -1,0 +1,36 @@
+[
+  {
+    "filename": "synthetic-form.txt",
+    "document_type": "claim_form",
+    "patient_name": "Example Patient A",
+    "participant_id": "DEMO-001",
+    "provider": "Simulated Clinic",
+    "service_date": "2026-11-20",
+    "registration_date": "2026-11-21",
+    "diagnosis": "Simulated diagnosis A",
+    "procedure": "Simulated procedure X",
+    "raw_text": "SYNTHETIC DATA. Patient name: Example Patient A\nParticipant ID: DEMO-001\nService date: 2026-11-20\nRegistration date: 2026-11-21\nDiagnosis: Simulated diagnosis A\nProcedure: Simulated procedure X"
+  },
+  {
+    "filename": "synthetic-receipt.txt",
+    "document_type": "receipt",
+    "patient_name": "Example Patient B",
+    "participant_id": "DEMO-001",
+    "invoice_number": "INV-DEMO-001",
+    "provider": "Simulated Clinic",
+    "service_date": "2026-11-20",
+    "total_amount": 950000,
+    "item_amounts": [300000, 400000],
+    "raw_text": "SYNTHETIC DATA. Patient name: Example Patient B\nParticipant ID: DEMO-001\nInvoice number: INV-DEMO-001\nProvider: Simulated Clinic\nService date: 2026-11-20\nTotal amount: 950000\nLine items: 300000 and 400000"
+  },
+  {
+    "filename": "synthetic-summary.txt",
+    "document_type": "medical_summary",
+    "patient_name": "Example Patient A",
+    "participant_id": "DEMO-001",
+    "service_date": "2026-11-20",
+    "diagnosis": "Simulated diagnosis A",
+    "procedure": "Simulated procedure X",
+    "raw_text": "SYNTHETIC DATA. Patient name: Example Patient A\nParticipant ID: DEMO-001\nService date: 2026-11-20\nDiagnosis: Simulated diagnosis A\nProcedure: Simulated procedure X"
+  }
+]
