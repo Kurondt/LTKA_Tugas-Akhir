@@ -1,0 +1,132 @@
+# Contributing to Sentinel
+
+Sentinel is an AI-assisted medical claim review platform. Contributions should make its behavior easier to verify and preserve the distinction between anomaly indicators and proven fraud.
+
+## First contribution
+
+- Search [existing issues](https://github.com/Kurondt/LTKA_Tugas-Akhir/issues) and [pull requests](https://github.com/Kurondt/LTKA_Tugas-Akhir/pulls) before starting overlapping work.
+- For a bug, include the commit, environment, minimal reproduction, expected behavior, and actual behavior. Use synthetic documents and remove credentials and personal information from logs and screenshots.
+- For a feature, describe the user problem and proposed behavior. Discuss changes to persistence, public API contracts, or clinical scoring before implementing a large change.
+- For a vulnerability, follow [SECURITY.md](SECURITY.md). Keep exploit details out of public issues.
+
+## Development setup
+
+Install Python 3.11+, uv, Go 1.26.11+, Node.js 24, and PostgreSQL or Docker Compose. Fork the repository and create a branch for one focused change. See [Getting started](README.md#getting-started) for provider configuration and starting the complete stack with Compose.
+
+From the repository root:
+
+```powershell
+uv sync --locked
+npm.cmd --prefix frontend ci
+uv run pre-commit install
+```
+
+Use `.env.example` to configure your development environment. Keep provider keys on the Python server and out of Git. Automated tests mock provider requests; live AI checks are optional and use your own credentials.
+
+## Running services during development
+
+After configuring `.env`, start PostgreSQL with `docker compose up -d postgres`, or create a database and role in an existing PostgreSQL installation and update `DATABASE_URL`. The example URL uses port 5433. Never use a database containing real claims for development checks.
+
+Run each service in a separate terminal, starting from the repository root:
+
+```powershell
+# Terminal 1: Python AI service
+uv run uvicorn ai_service.main:app --reload --host 127.0.0.1 --port 8001
+```
+
+```powershell
+# Terminal 2: Go API
+go -C backend run ./cmd/server
+```
+
+```powershell
+# Terminal 3: React development server
+npm.cmd --prefix frontend run dev
+```
+
+Open **http://127.0.0.1:5173**. Vite proxies `/api` to Go on port 8080. Worker endpoint documentation is at **http://127.0.0.1:8001/docs**. Go reads `.env` from the repository root when started from `backend/`; Python uses the same file. Keep `AI_SERVICE_URL`, the Vite proxy, and service ports consistent when changing them.
+
+## Architecture and code conventions
+
+- Go owns the public HTTP API, GORM models, and PostgreSQL persistence.
+- Python owns stateless AI/OCR, retrieval, rules, and provider calls under `ai_service/`.
+- React calls the Go API. Do not expose model credentials in frontend code or build variables.
+- Use English in code, comments, prompts, errors, UI text, and documentation. Preserve uploaded source text and evidence quotations verbatim.
+- Preserve currencies and clinical coding systems. Synthetic mutations are administrative test labels, not verified fraud or clinical judgments.
+- Keep changes focused. Validate external inputs and test observable behavior rather than reproducing implementation details in tests.
+
+## Required checks
+
+Apply safe formatting and lint fixes, then run the native checks:
+
+```powershell
+uv run python -m scripts.quality --fix
+uv run python -m scripts.quality
+```
+
+Scopes can run separately as `python`, `go`, `frontend`, or `config`. Use scopes relevant to a documentation-only change; run all scopes for changes across services. The runner covers Ruff, Mypy, gofmt, go vet, Staticcheck, ESLint, Stylelint, Prettier, TypeScript, unit tests, coverage, and the frontend build. The following checks also run in CI.
+
+| Area                          | Lint and static analysis                          | Formatter                    | Tests and verification                                                 |
+| ----------------------------- | ------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| Python AI service and scripts | Ruff, Mypy                                        | Ruff                         | Pytest, pytest-cov, provider HTTP mocks, OCR and RAG contracts         |
+| Go API                        | go vet, pinned Staticcheck                        | gofmt                        | Go unit tests, PostgreSQL integration tests, coverage                  |
+| React / TypeScript            | ESLint with type information, TypeScript compiler | Prettier                     | Vitest, React Testing Library, V8 coverage                             |
+| CSS                           | Stylelint standard rules                          | Stylelint fixes and Prettier | Frontend build and component tests                                     |
+| JSON, YAML, Markdown, HTML    | JSON parsing through Prettier; yamllint for YAML  | Prettier                     | Configuration format checks in CI                                      |
+| Dockerfiles and containers    | Hadolint in CI                                    | Dockerfile conventions       | Compose validation, image builds, frontend/API HTTP smoke checks in CI |
+
+Python coverage must remain at least 90%. Frontend thresholds are 85% lines and statements, 75% functions, and 70% branches. Reports are generated at `coverage.xml`, `backend/coverage.out`, and `frontend/coverage/`. Coverage measures exercised code, not clinical accuracy.
+
+Staticcheck is pinned to v0.8.2. The Go toolchain minimum follows `backend/go.mod` and is also used by CI and the backend image build. Run only this linter with `uv run python -m scripts.quality staticcheck`.
+
+GitHub Actions checks Python 3.11 and 3.12, Go with PostgreSQL integration tests and the race detector, the combined service smoke check, frontend tests and build, and configuration formatting. Container jobs run Hadolint, Compose validation, image builds, and routed frontend/API HTTP checks. Coverage reports are uploaded as workflow artifacts.
+
+For persistence or service integration changes, configure an isolated PostgreSQL test database:
+
+```powershell
+$env:TEST_DATABASE_URL='postgres://your_test_user:your_test_password@127.0.0.1:5433/sentinel_test?sslmode=disable'
+uv run python -m scripts.quality go
+go -C backend test -race ./... -count=1
+uv run python -m scripts.smoke_stack
+```
+
+Without `TEST_DATABASE_URL`, database tests are skipped. The process smoke check adds synthetic records and does not delete them. Never run these commands against a database containing real claims. The Go race detector requires a compatible C compiler on Windows.
+
+For dataset preparation changes, prepare the fixtures and run:
+
+```powershell
+uv run python -m scripts.verify_synthea
+```
+
+For container changes, validate and build the stack with Docker; CI also runs Hadolint and routed frontend/API HTTP checks. State any checks you could not run instead of reporting them as passed.
+
+## GitHub workflows and dependency updates
+
+The issue chooser provides setup, bug, and feature forms. Use synthetic reproductions and follow the security reporting link for vulnerabilities. The pull request template captures behavior changes, compatibility implications, and verification results.
+
+Workflow actions are pinned to commit SHAs. Validate workflow syntax after editing `.github/workflows/`:
+
+```powershell
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
+```
+
+CI runs actionlint with the available runner tooling. The Security workflow scans the Go API on backend pull requests, pushes to `main`, weekly, and on manual dispatch. Reproduce its scan with:
+
+```powershell
+go -C backend run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+```
+
+Dependabot proposes weekly updates for GitHub Actions, Python/uv, Go modules, npm, Dockerfiles, and Compose images. Review and test dependency pull requests before merging. Runtime line changes and PostgreSQL major upgrades require coordinated manifest, CI, image, or data-migration changes; they are excluded from automatic image update proposals.
+
+## Pull requests
+
+- Keep one coherent change per pull request and link the related issue when available.
+- Describe the problem, resulting behavior, and verification performed. Include sanitized UI screenshots when relevant.
+- Add regression coverage for meaningful behavior changes and update documentation, environment examples, and API consumers affected by a contract change.
+- Explain database migration and compatibility implications when changing persisted data.
+- Preserve existing third-party license notices. Exclude secrets, real medical records, downloaded datasets, generated reports, dependency directories, and build artifacts.
+- Wait for review and required CI results before merging.
+
+## License
+
+By submitting a contribution, you agree that your original contribution can be distributed under Sentinel's [AGPL-3.0-only license](LICENSE). Only submit material you have the right to contribute. Identify third-party material and retain its original license and attribution.
