@@ -1,0 +1,102 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"time"
+)
+
+type Document struct {
+	Filename         string    `json:"filename"`
+	DocumentType     string    `json:"document_type"`
+	PatientName      *string   `json:"patient_name"`
+	ParticipantID    *string   `json:"participant_id"`
+	InvoiceNumber    *string   `json:"invoice_number"`
+	Provider         *string   `json:"provider"`
+	ServiceDate      *string   `json:"service_date"`
+	RegistrationDate *string   `json:"registration_date"`
+	Diagnosis        *string   `json:"diagnosis"`
+	Procedure        *string   `json:"procedure"`
+	TotalAmount      *float64  `json:"total_amount"`
+	Currency         string    `json:"currency"`
+	ItemAmounts      []float64 `json:"item_amounts"`
+	RawText          string    `json:"raw_text"`
+}
+
+func (d *Document) UnmarshalJSON(raw []byte) error {
+	type fields Document
+	value := fields{DocumentType: "other", Currency: "IDR", ItemAmounts: []float64{}}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*d = Document(value)
+	return nil
+}
+
+type Evidence struct {
+	Source string `json:"source"`
+	Quote  string `json:"quote"`
+}
+type Finding struct {
+	Code        string     `json:"code"`
+	Category    string     `json:"category"`
+	Severity    string     `json:"severity"`
+	Title       string     `json:"title"`
+	Explanation string     `json:"explanation"`
+	Evidence    []Evidence `json:"evidence"`
+	Origin      string     `json:"origin"`
+}
+type ReferenceChunk struct {
+	ID       string  `json:"id" gorm:"primaryKey;size:20"`
+	Filename string  `json:"filename" gorm:"not null;index"`
+	Page     int     `json:"page" gorm:"not null"`
+	Text     string  `json:"text" gorm:"not null"`
+	Score    float64 `json:"score,omitempty" gorm:"-"`
+}
+type Report struct {
+	Documents    []Document       `json:"documents" gorm:"serializer:json;type:jsonb;not null"`
+	Findings     []Finding        `json:"findings" gorm:"serializer:json;type:jsonb;not null"`
+	RiskScore    int              `json:"risk_score" gorm:"not null"`
+	Priority     string           `json:"priority" gorm:"not null;size:10;index"`
+	Warnings     []string         `json:"warnings" gorm:"serializer:json;type:jsonb;not null"`
+	AIStatus     string           `json:"ai_status" gorm:"not null;size:32"`
+	References   []ReferenceChunk `json:"references" gorm:"serializer:json;type:jsonb;not null"`
+	AnalysisMode string           `json:"analysis_mode" gorm:"not null;size:10"`
+	Model        *string          `json:"model"`
+	Disclaimer   string           `json:"disclaimer" gorm:"not null"`
+}
+type Claim struct {
+	ID        string    `json:"id" gorm:"primaryKey;size:32"`
+	CreatedAt time.Time `json:"created_at" gorm:"not null;index"`
+	Title     string    `json:"title" gorm:"not null;size:200"`
+	Report    `gorm:"embedded"`
+	Reviews   []Review `json:"reviews,omitempty" gorm:"foreignKey:ClaimID;constraint:OnDelete:RESTRICT"`
+}
+type Review struct {
+	ID        uint64    `json:"id" gorm:"primaryKey"`
+	ClaimID   string    `json:"claim_id" gorm:"not null;size:32;index"`
+	CreatedAt time.Time `json:"created_at" gorm:"not null"`
+	Decision  string    `json:"decision" gorm:"not null;size:24"`
+	Note      string    `json:"note" gorm:"not null"`
+}
+type ClaimRequest struct {
+	Title     string     `json:"title"`
+	Documents []Document `json:"documents"`
+	UseAI     *bool      `json:"use_ai,omitempty"`
+}
+type HistoryEntry struct {
+	ID        string     `json:"id"`
+	Title     string     `json:"title"`
+	Documents []Document `json:"documents" gorm:"serializer:json;type:jsonb"`
+}
+type WorkerHealth struct {
+	Status        string  `json:"status"`
+	AIConfigured  bool    `json:"ai_configured"`
+	Model         *string `json:"model"`
+	VisionEnabled bool    `json:"vision_enabled"`
+	DemoMode      bool    `json:"demo_mode"`
+	AIRequired    bool    `json:"ai_required"`
+	Retrieval     string  `json:"retrieval"`
+}
