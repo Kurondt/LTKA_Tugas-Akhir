@@ -1,0 +1,179 @@
+import re
+from statistics import median
+
+from ai_service.models import Document, Evidence, Finding
+
+
+def normalized(value) -> str:
+    return re.sub(r"[^\w]", "", str(value or "").casefold())
+
+
+def canonical(documents: list[Document]) -> dict:
+    # Preserve disagreements in individual documents; this projection is only for history matching.
+    fields = (
+        "patient_name",
+        "participant_id",
+        "invoice_number",
+        "provider",
+        "service_date",
+        "registration_date",
+        "diagnosis",
+        "procedure",
+        "total_amount",
+        "currency",
+    )
+    return {
+        field: next((getattr(d, field) for d in documents if getattr(d, field) is not None), None)
+        for field in fields
+    }
+
+
+def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]:
+    findings = []
+
+    def add(code, category, severity, title, explanation, evidence):
+        findings.append(
+            Finding(
+                code=code,
+                category=category,
+                severity=severity,
+                title=title,
+                explanation=explanation,
+                evidence=[Evidence(source=s, quote=q) for s, q in evidence],
+            )
+        )
+
+    for field, label in (
+        ("participant_id", "participant ID"),
+        ("patient_name", "patient name"),
+        ("service_date", "service date"),
+        ("total_amount", "total amount"),
+        ("currency", "currency"),
+    ):
+        present = [
+            (d.filename, getattr(d, field)) for d in documents if getattr(d, field) is not None
+        ]
+        values = {normalized(v) for _, v in present}
+        if field == "total_amount" and len({d.currency for d in documents}) > 1:
+            continue  # Amounts in different currencies are not comparable.
+        if len(values) > 1:
+            add(
+                f"inconsistent_{field}",
+                "Document consistency",
+                "medium",
+                f"Conflicting {label} across documents",
+                "Review the source documents for revisions or input errors.",
+                [(name, f"{label}: {value}") for name, value in present],
+            )
+
+    c = canonical(documents)
+    # Compare dates across documents as well as within a single document.
+    service_dates = [(d.filename, d.service_date) for d in documents if d.service_date]
+    registrations = [(d.filename, d.registration_date) for d in documents if d.registration_date]
+    bad_dates = [
+        (sn, sd, rn, rd) for sn, sd in service_dates for rn, rd in registrations if sd < rd
+    ]
+    if bad_dates:
+        sn, sd, rn, rd = bad_dates[0]
+        add(
+            "date_order",
+            "Chronology",
+            "medium",
+            "Service predates registration",
+            "Verify what registration date means in this workflow; a mismatch does not prove fraud.",
+            [(sn, f"Service date: {sd}"), (rn, f"Registration date: {rd}")],
+        )
+
+    for d in documents:
+        tolerance = 1 if d.currency == "IDR" else 0.01
+        if (
+            d.item_amounts
+            and d.total_amount is not None
+            and abs(sum(d.item_amounts) - d.total_amount) > tolerance + 1e-8
+        ):
+            add(
+                "amount_sum",
+                "Billing",
+                "medium",
+                "Total differs from line item sum",
+                "Check for discounts, taxes, or missing line items.",
+                [(d.filename, f"Total: {d.total_amount}; line item sum: {sum(d.item_amounts)}")],
+            )
+
+    for previous in history:
+        old_docs = [Document.model_validate(d) for d in previous["documents"]]
+        old = canonical(old_docs)
+        invoice_match = any(
+            d.invoice_number
+            and o.invoice_number
+            and d.provider
+            and o.provider
+            and normalized(d.invoice_number) == normalized(o.invoice_number)
+            and normalized(d.provider) == normalized(o.provider)
+            for d in documents
+            for o in old_docs
+        )
+        duplicate = any(
+            d.participant_id
+            and d.service_date
+            and d.total_amount is not None
+            and normalized(d.participant_id) == normalized(o.participant_id)
+            and d.service_date == o.service_date
+            and d.total_amount == o.total_amount
+            and d.currency == o.currency
+            for d in documents
+            for o in old_docs
+        )
+        if invoice_match or duplicate:
+            add(
+                "possible_duplicate",
+                "Duplication",
+                "high",
+                "Possible match with a previous claim",
+                "Invoice and provider match, or participant, service date, and amount match. Check for resubmissions or revisions.",
+                [
+                    (
+                        "current claim",
+                        f"{c['participant_id']}; {c['service_date']}; {c['total_amount']}",
+                    ),
+                    (
+                        f"claim:{previous['id']}",
+                        f"{previous['title']}: {old['participant_id']}; {old['service_date']}; {old['total_amount']}",
+                    ),
+                ],
+            )
+
+    peers = []
+    for previous in history:
+        old = canonical([Document.model_validate(d) for d in previous["documents"]])
+        if (
+            c["diagnosis"]
+            and c["provider"]
+            and normalized(old["diagnosis"]) == normalized(c["diagnosis"])
+            and normalized(old["provider"]) == normalized(c["provider"])
+            and old["total_amount"] is not None
+            and old["currency"] == c["currency"]
+        ):
+            peers.append((previous["id"], old["total_amount"]))
+    if len(peers) >= 5 and c["total_amount"] is not None:
+        center = median(v for _, v in peers)
+        if center > 0 and c["total_amount"] > 3 * center:
+            add(
+                "amount_outlier",
+                "Submission patterns",
+                "medium",
+                "Amount exceeds comparable claim history",
+                f"Amount exceeds 3 times the median of {len(peers)} claims with the same diagnosis and provider. This is a heuristic threshold.",
+                [("current claim", str(c["total_amount"]))]
+                + [(f"claim:{i}", str(v)) for i, v in peers],
+            )
+    return findings
+
+
+def risk_score(findings: list[Finding]) -> int:
+    # One contribution per check, so multiple historical duplicates do not inflate the score.
+    weights = {"low": 10, "medium": 20, "high": 45}
+    by_code: dict[str, int] = {}
+    for finding in findings:
+        by_code[finding.code] = max(by_code.get(finding.code, 0), weights[finding.severity])
+    return min(100, sum(by_code.values()))
