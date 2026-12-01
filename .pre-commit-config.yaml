@@ -1,0 +1,71 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff lint
+        entry: uv run --locked ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: Ruff format
+        entry: uv run --locked ruff format --check
+        language: system
+        types: [python]
+      - id: mypy
+        name: Mypy type checks
+        entry: uv run --locked mypy
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: go-format
+        name: Go format check
+        entry: uv run --locked python -m scripts.check_go_format
+        language: system
+        files: ^backend/.*\.go$
+      - id: go-vet
+        name: Go vet
+        entry: go -C backend vet ./...
+        language: system
+        pass_filenames: false
+        files: ^backend/.*\.(go|mod|sum)$
+      - id: go-staticcheck
+        name: Go Staticcheck
+        entry: uv run --locked python -m scripts.quality staticcheck
+        language: system
+        pass_filenames: false
+        files: ^backend/.*\.(go|mod|sum)$
+      - id: frontend-lint
+        name: React and TypeScript lint
+        entry: npm --prefix frontend run lint
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx|js)$
+      - id: frontend-format
+        name: Frontend format check
+        entry: npm --prefix frontend run format:check
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx|js|json|css|html)$
+      - id: frontend-types
+        name: TypeScript type checks
+        entry: npm --prefix frontend run typecheck
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.(ts|tsx|json)$
+      - id: frontend-css
+        name: CSS lint
+        entry: npm --prefix frontend run lint:css
+        language: system
+        pass_filenames: false
+        files: ^frontend/.*\.css$
+      - id: yaml-lint
+        name: YAML lint
+        entry: uv run --locked yamllint --strict
+        language: system
+        files: ^(\.github/.*\.ya?ml|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml)$
+      - id: config-format
+        name: Repository configuration format check
+        entry: npm --prefix frontend run format:config:check
+        language: system
+        pass_filenames: false
+        files: ^([^/]+\.md|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml|\.github/.*\.(ya?ml|md)|\.vscode/.*\.json)$
