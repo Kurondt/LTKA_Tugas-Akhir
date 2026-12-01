@@ -1,0 +1,59 @@
+name: Bug report
+description: Report unexpected behavior in Sentinel using a synthetic reproduction.
+title: "[bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic records and redact credentials and sensitive data.
+        Report vulnerabilities privately using [SECURITY.md](https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Sentinel commit and environment
+      description: Include the commit, operating system, relevant runtime versions, and browser when applicable.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Claim review workspace
+        - Knowledge base or reference assistant
+        - Go API or database
+        - Python AI service or document extraction
+        - Synthea dataset preparation
+        - Docker or configuration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide a minimal synthetic example and the steps or commands that reproduce the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include redacted errors or screenshots when useful. State whether AI or explicit demo mode was used.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before posting
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: This report uses synthetic data and contains no credentials or personal medical information.
+          required: true

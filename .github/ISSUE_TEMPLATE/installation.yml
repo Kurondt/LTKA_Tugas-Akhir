@@ -1,0 +1,57 @@
+name: Setup and startup help
+description: Report a problem starting Sentinel or connecting its services.
+title: "[setup] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow [Getting started](https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/README.md#getting-started)
+        and the [development guide](https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/CONTRIBUTING.md)
+        before posting. Remove API keys, passwords, private URLs, patient data, and claim text from all output.
+        For vulnerabilities, follow [SECURITY.md](https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Sentinel commit
+      description: Run git rev-parse --short HEAD in your checkout.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and tool versions
+      description: Include your OS, architecture, Docker/Compose or Python, uv, Go, Node.js, and PostgreSQL versions.
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: Setup method
+      options:
+        - Docker Compose
+        - Services started from source
+        - Other (describe below)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Command, error, and expected result
+      description: Include the exact command and a minimal description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics
+      description: Include relevant service logs and, for Compose, docker compose ps. Do not paste your .env file.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before posting
+      options:
+        - label: I checked the setup instructions and searched existing issues.
+          required: true
+        - label: I removed credentials, personal information, and medical record contents from this report.
+          required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/SECURITY.md
+    about: Follow the private reporting instructions. Keep vulnerability details out of public issues.
+  - name: Contribution guide
+    url: https://github.com/Kurondt/LTKA_Tugas-Akhir/blob/main/CONTRIBUTING.md
+    about: Read the setup, architecture, and verification requirements before contributing.
