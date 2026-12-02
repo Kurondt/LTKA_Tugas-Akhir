@@ -7,6 +7,7 @@ from ai_service.config import Settings
 from ai_service.main import create_app
 from ai_service.models import Document
 from ai_service.provider import ExtractionEvidenceError, ModelClient
+from ai_service.rules import check_rules
 
 
 @pytest.mark.parametrize("value", [None, "2027-02-08"])
@@ -87,3 +88,61 @@ def test_unlabeled_narrative_dates_are_not_guessed(monkeypatch):
         )
     )
     assert document == Document(filename="claim.txt", raw_text=document.raw_text)
+
+
+@pytest.mark.parametrize("source,extracted", [("EUR", "USD"), ("JPY", "IDR"), ("XXX", "USD")])
+def test_changed_explicit_currency_is_rejected_before_cross_document_checks(
+    monkeypatch, source, extracted
+):
+    model = ModelClient(Settings(_env_file=None))
+
+    async def response(*args):
+        return {"currency": extracted}
+
+    monkeypatch.setattr(model, "json", response)
+    with pytest.raises(ExtractionEvidenceError):
+        asyncio.run(model.extract("record.txt", f"Currency: {source}"))
+
+
+@pytest.mark.parametrize("currency", ["EUR", "JPY", "XXX"])
+def test_verified_currencies_are_preserved_including_no_currency(monkeypatch, currency):
+    model = ModelClient(Settings(_env_file=None))
+
+    async def response(*args):
+        return {"currency": currency}
+
+    monkeypatch.setattr(model, "json", response)
+    document = asyncio.run(model.extract("record.txt", f"currency: {currency.lower()}"))
+    assert document.currency == currency and document.total_amount is None
+
+
+def test_conflicting_currency_labels_need_review_and_narratives_are_not_guessed(monkeypatch):
+    model = ModelClient(Settings(_env_file=None))
+
+    async def response(*args):
+        return {"currency": "EUR"}
+
+    monkeypatch.setattr(model, "json", response)
+    with pytest.raises(ExtractionEvidenceError):
+        asyncio.run(model.extract("record.txt", "Currency: EUR\nCurrency: JPY"))
+    document = asyncio.run(
+        model.extract("record.txt", "Currency: EUR or JPY; denomination unknown.")
+    )
+    assert document.currency == "EUR"  # No automatic guess or replacement at an ambiguous label.
+    other = Document(filename="other.txt", currency="JPY")
+    assert "inconsistent_currency" in {f.code for f in check_rules([document, other], [])}
+
+
+def test_currency_hallucination_returns_extraction_error_instead_of_a_claim_finding(monkeypatch):
+    app = create_app(Settings(_env_file=None, llm_api_key="test-only", llm_model="test-only"))
+
+    async def response(*args):
+        return {"currency": "USD"}
+
+    monkeypatch.setattr(app.state.model, "json", response)
+    with TestClient(app) as client:
+        result = client.post(
+            "/internal/extract", files=[("files", ("record.txt", b"Currency: EUR"))]
+        )
+    assert result.status_code == 502 and "currency could not be verified" in result.json()["detail"]
+    assert "documents" not in result.json()

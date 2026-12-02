@@ -7,7 +7,7 @@ import httpx
 from pydantic import ValidationError
 
 from ai_service.config import Settings
-from ai_service.extraction import validate_date_evidence
+from ai_service.extraction import validate_currency_evidence, validate_date_evidence
 from ai_service.models import Document, Finding
 
 
@@ -109,6 +109,12 @@ class ModelClient:
         except ValueError as exc:
             raise ExtractionEvidenceError(
                 "Extracted dates could not be verified against explicit source labels. Review the dates or retry extraction before analysis."
+            ) from exc
+        try:
+            validate_currency_evidence(document, text)
+        except ValueError as exc:
+            raise ExtractionEvidenceError(
+                "Extracted currency could not be verified against an explicit source label. Review the currency or retry extraction before analysis."
             ) from exc
         return document
 
