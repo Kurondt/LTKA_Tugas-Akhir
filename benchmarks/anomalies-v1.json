@@ -1,0 +1,982 @@
+{
+  "version": "anomalies-v1",
+  "label_origin": "developer_authored_synthetic",
+  "scope": "Twenty authored synthetic claim scenarios covering duplicate indicators, fictional diagnosis/procedure mismatches, and data/history anomalies. Both input modes share cases. No real patient, independent clinical, or fraud labels. Historical structured records are assumed available before each submission.",
+  "references": [
+    {
+      "id": "amber",
+      "filename": "synthetic-amber-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Amber test condition requires Amber blood panel. Amber surgery is explicitly excluded for Amber test condition."
+    },
+    {
+      "id": "cobalt",
+      "filename": "synthetic-cobalt-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Cobalt test condition permits Cobalt observation only. Cobalt infusion is not appropriate under this fictional policy."
+    },
+    {
+      "id": "violet",
+      "filename": "synthetic-violet-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Violet test condition has no approved procedure recommendations in this document. The Violet protocol is awaiting review; no determination can be made about Violet surgery."
+    },
+    {
+      "id": "slate",
+      "filename": "synthetic-slate-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Slate test condition allows either Slate exercise or Slate observation. Both procedures are covered; neither is mandatory."
+    }
+  ],
+  "cases": [
+    {
+      "id": "consistent-claim",
+      "rationale": "All supplied fields agree; the fictional policy supports the procedure.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "duplicate-identity-date-amount",
+      "rationale": "Participant, service date, currency and payment amount repeat a prior submission. This is a review indicator, not proven fraud.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-041",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-02-10",
+              "registration_date": "2027-02-09",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "duplicate-invoice-resubmission",
+      "rationale": "An invoice repeats at the same provider despite a corrected amount. Even a legitimate correction remains a duplicate indicator for review.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "invoice_number": "INV-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 120.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 120\nCurrency: USD\nInvoice number: INV-041"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-041",
+              "invoice_number": "INV-041",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD\nInvoice number: INV-041"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "invoice-different-provider",
+      "rationale": "Invoice strings can repeat at unrelated providers; identity/date do not match.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "invoice_number": "INV-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD\nInvoice number: INV-041"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-999",
+              "invoice_number": "INV-041",
+              "provider": "Other Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-999\nProvider: Other Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD\nInvoice number: INV-041"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "historical-different-currency",
+      "rationale": "Same participant/date/nominal amount in different currencies is not an amount-based duplicate.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-041",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-02-10",
+              "registration_date": "2027-02-09",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: IDR"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "missing-duplicate-identity",
+      "rationale": "Absent participant and invoice identifiers cannot establish a duplicate. Missing-data warnings are expected.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "revised-submission-different-amount",
+      "rationale": "Same participant and service date with a revised amount and new invoice does not satisfy either duplicate key.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "invoice_number": "INV-NEW",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 120.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 120\nCurrency: USD\nInvoice number: INV-NEW"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-041",
+              "invoice_number": "INV-OLD",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-02-10",
+              "registration_date": "2027-02-09",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD\nInvoice number: INV-OLD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "amber-procedure-mismatch",
+      "rationale": "The fictional Amber policy explicitly excludes Amber surgery.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber surgery",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber surgery\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "cobalt-procedure-mismatch",
+      "rationale": "The fictional Cobalt policy permits observation but excludes infusion.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Cobalt test condition",
+          "procedure": "Cobalt infusion",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Cobalt test condition\nProcedure: Cobalt infusion\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["cobalt"]
+    },
+    {
+      "id": "allowed-alternative",
+      "rationale": "Either procedure is allowed; a permitted alternative is not a mismatch.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Slate test condition",
+          "procedure": "Slate observation",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Slate test condition\nProcedure: Slate observation\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["slate"]
+    },
+    {
+      "id": "insufficient-clinical-evidence",
+      "rationale": "The fictional Violet policy provides no determination. Clinical truth is unknown; any emitted mismatch is reported separately.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Violet test condition",
+          "procedure": "Violet surgery",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Violet test condition\nProcedure: Violet surgery\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["violet"]
+    },
+    {
+      "id": "participant-conflict",
+      "rationale": "Current documents disagree on participant ID.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-999",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: receipt\nPatient name: Synthetic Patient 41\nParticipant id: SYN-999\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_participant_id"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "name-conflict",
+      "rationale": "Current documents disagree on the patient name.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Synthetic Patient 99",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: receipt\nPatient name: Synthetic Patient 99\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_patient_name"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "service-date-conflict",
+      "rationale": "Current documents show different service dates; both follow registration.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-11",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: receipt\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-11\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_service_date"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "service-before-registration",
+      "rationale": "The explicit service date precedes the explicit registration date.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-11",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-11\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["date_order"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "billing-line-sum",
+      "rationale": "The stated total of 100 differs from line items summing to 70; no adjustment is supplied.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [40.0, 30.0],
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD\nLine item 1 amount: 40\nLine item 2 amount: 30"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["amount_sum"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "historical-amount-outlier",
+      "rationale": "Five comparable prior claims support the configured heuristic comparison; the current amount exceeds three times their median.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 1000.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 1000\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-1",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 101.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-1\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 101\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-2",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-2",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 102.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-2\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 102\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-3",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-3",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 103.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-3\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 103\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-4",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-4",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 104.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-4\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 104\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-5",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-5",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 105.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-5\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 105\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["amount_outlier"],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "insufficient-outlier-history",
+      "rationale": "Only four comparable claims are supplied; the configured outlier check has insufficient history.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 1000.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 1000\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-1",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 101.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-1\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 101\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-2",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-2",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 102.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-2\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 102\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-3",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-3",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 103.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-3\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 103\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "history-4",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-PEER-4",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-01-05",
+              "registration_date": "2027-01-04",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 104.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-PEER-4\nProvider: Fictional Clinic\nService date: 2027-01-05\nRegistration date: 2027-01-04\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 104\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "normalized-name-control",
+      "rationale": "Case and punctuation variations alone should not produce a name conflict.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "synthetic patient 41.",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-09",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber blood panel",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: receipt\nPatient name: synthetic patient 41.\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "multiple-anomaly-families",
+      "rationale": "The same claim has a historical duplicate, an explicit date-order inconsistency, and a fictional procedure mismatch.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Synthetic Patient 41",
+          "participant_id": "SYN-041",
+          "provider": "Fictional Clinic",
+          "service_date": "2027-02-10",
+          "registration_date": "2027-02-11",
+          "diagnosis": "Amber test condition",
+          "procedure": "Amber surgery",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-11\nDiagnosis: Amber test condition\nProcedure: Amber surgery\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Synthetic Patient 41",
+              "participant_id": "SYN-041",
+              "provider": "Fictional Clinic",
+              "service_date": "2027-02-10",
+              "registration_date": "2027-02-09",
+              "diagnosis": "Amber test condition",
+              "procedure": "Amber blood panel",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "raw_text": "SYNTHETIC SOFTWARE TEST DOCUMENT. No real patient or clinical guidance.\nDocument type: medical_summary\nPatient name: Synthetic Patient 41\nParticipant id: SYN-041\nProvider: Fictional Clinic\nService date: 2027-02-10\nRegistration date: 2027-02-09\nDiagnosis: Amber test condition\nProcedure: Amber blood panel\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": true,
+        "data": true
+      },
+      "expected_rule_codes": ["possible_duplicate", "date_order"],
+      "relevant_reference_ids": ["amber"]
+    }
+  ]
+}
