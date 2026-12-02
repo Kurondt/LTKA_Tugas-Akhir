@@ -153,3 +153,32 @@ def test_cli_requires_explicit_live_flag(monkeypatch):
     with pytest.raises(SystemExit) as error:
         benchmark.main()
     assert error.value.code == 2
+
+
+def test_unattempted_fields_remain_in_denominator_after_source_mismatch(monkeypatch):
+    from ai_service.provider import ExtractionEvidenceError
+
+    case = make_case("date_order")
+    case.documents.append(
+        Document(filename="second.txt", currency="USD", raw_text="Synthetic second source")
+    )
+
+    class Model:
+        last_usage = None
+
+        def __init__(self, settings):
+            pass
+
+        async def extract(self, filename, text):
+            raise ExtractionEvidenceError("Date mismatch")
+
+    monkeypatch.setattr(benchmark, "ModelClient", Model)
+    row = asyncio.run(benchmark.evaluate(case, Settings(), "text"))
+    metrics = benchmark.summarize([row], "text")
+    assert row["error"] == "extraction_source_mismatch"
+    assert row["fields"] == 24
+    assert metrics["field_exact_match"] == 0
+    assert metrics["populated_field_exact_match"] == 0
+    assert metrics["exact_rule_set_accuracy_per_attempt"] == 0
+    assert metrics["observed_missing_fields"] == 0
+    assert metrics["hallucination_rate_on_observed_missing_fields"] is None

@@ -7,10 +7,15 @@ import httpx
 from pydantic import ValidationError
 
 from ai_service.config import Settings
+from ai_service.extraction import validate_date_evidence
 from ai_service.models import Document, Finding
 
 
 class ModelError(Exception):
+    pass
+
+
+class ExtractionEvidenceError(ModelError):
     pass
 
 
@@ -94,11 +99,18 @@ class ModelClient:
         )
         result["filename"], result["raw_text"] = filename, text
         try:
-            return Document.model_validate(result)
+            document = Document.model_validate(result)
         except ValidationError as exc:
             raise ModelError(
                 "Extracted fields do not match the schema; check the document and model JSON support."
             ) from exc
+        try:
+            validate_date_evidence(document, text)
+        except ValueError as exc:
+            raise ExtractionEvidenceError(
+                "Extracted dates could not be verified against explicit source labels. Review the dates or retry extraction before analysis."
+            ) from exc
+        return document
 
     async def ocr(self, data_url: str) -> str:
         if not self.settings.vision_enabled:

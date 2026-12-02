@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 from ai_service.config import ROOT, Settings
 from ai_service.documents import read_pages
 from ai_service.models import Document
-from ai_service.provider import ModelClient, ModelError
+from ai_service.provider import ExtractionEvidenceError, ModelClient, ModelError
 from ai_service.rules import check_rules
 from scripts.verify_dataset import EXPECTED_CHECKS
 
@@ -107,6 +107,9 @@ def word_errors(expected: str, actual: str) -> tuple[int, int]:
 
 
 async def evaluate(case: Case, settings: Settings, format_name: str) -> dict:
+    expected_fields = [
+        d.model_dump(mode="json", exclude={"raw_text", "filename"}) for d in case.documents
+    ]
     model = ModelClient(settings)
     row: dict[str, Any] = {
         "id": case.id,
@@ -115,9 +118,14 @@ async def evaluate(case: Case, settings: Settings, format_name: str) -> dict:
         "expected_rule_codes": sorted(EXPECTED_CHECKS[case.benchmark.variant]),
         "actual_rule_codes": [],
         "correct_rules": False,
-        "fields": 0,
+        "fields": sum(len(fields) for fields in expected_fields),
         "matched_fields": 0,
         "field_matches": {},
+        "populated_fields": 0,
+        "matched_populated_fields": 0,
+        "missing_fields": 0,
+        "hallucinated_missing_fields": 0,
+        "observed_missing_fields": 0,
         "word_errors": 0,
         "source_words": 0,
         "calls": [],
@@ -136,11 +144,13 @@ async def evaluate(case: Case, settings: Settings, format_name: str) -> dict:
             }
         )
 
+    row["populated_fields"] = sum(
+        v is not None and v != [] for fields in expected_fields for v in fields.values()
+    )
+    row["missing_fields"] = row["fields"] - row["populated_fields"]
     extracted = []
     try:
-        for source in case.documents:
-            expected = source.model_dump(mode="json", exclude={"raw_text", "filename"})
-            row["fields"] += len(expected)
+        for source, expected in zip(case.documents, expected_fields, strict=True):
             extension = "txt" if format_name == "text" else format_name
             filename = Path(source.filename).stem + "." + extension
             try:
@@ -162,6 +172,19 @@ async def evaluate(case: Case, settings: Settings, format_name: str) -> dict:
             matches = {field: actual[field] == value for field, value in expected.items()}
             row["field_matches"][source.filename] = matches
             row["matched_fields"] += sum(matches.values())
+            row["matched_populated_fields"] += sum(
+                matches[field]
+                for field, value in expected.items()
+                if value is not None and value != []
+            )
+            row["hallucinated_missing_fields"] += sum(
+                not matches[field]
+                for field, value in expected.items()
+                if value is None or value == []
+            )
+            row["observed_missing_fields"] += sum(
+                value is None or value == [] for value in expected.values()
+            )
             extracted.append(document)
         actual_codes = {finding.code for finding in check_rules(extracted, [])}
         row.update(
@@ -169,6 +192,8 @@ async def evaluate(case: Case, settings: Settings, format_name: str) -> dict:
             actual_rule_codes=sorted(actual_codes),
             correct_rules=actual_codes == EXPECTED_CHECKS[case.benchmark.variant],
         )
+    except ExtractionEvidenceError:
+        row["error"] = "extraction_source_mismatch"
     except (ModelError, ValueError):
         row["error"] = "ocr_extraction_or_schema_error"
     finally:
@@ -186,6 +211,9 @@ def summarize(rows: list[dict], format_name: str) -> dict:
     latency = sorted(row["latency_seconds"] for row in rows)
     fields = sum(row["fields"] for row in rows)
     words = sum(row["source_words"] for row in rows)
+    populated = sum(row["populated_fields"] for row in rows)
+    missing = sum(row["missing_fields"] for row in rows)
+    observed_missing = sum(row["observed_missing_fields"] for row in rows)
     return {
         "cases": len(rows),
         "completed": sum(row["status"] == "completed" for row in rows),
@@ -196,6 +224,20 @@ def summarize(rows: list[dict], format_name: str) -> dict:
         if fields
         else None,
         "evaluated_fields": fields,
+        "populated_field_exact_match": sum(row["matched_populated_fields"] for row in rows)
+        / populated
+        if populated
+        else None,
+        "populated_fields": populated,
+        "hallucinated_missing_fields": sum(row["hallucinated_missing_fields"] for row in rows),
+        "missing_fields": missing,
+        "observed_missing_fields": observed_missing,
+        "hallucination_rate_on_observed_missing_fields": sum(
+            row["hallucinated_missing_fields"] for row in rows
+        )
+        / observed_missing
+        if observed_missing
+        else None,
         "ocr_word_error_rate": sum(row["word_errors"] for row in rows) / words
         if words and format_name != "text"
         else None,
@@ -252,6 +294,7 @@ def main() -> None:
 
     rows = asyncio.run(run())
     report = {
+        "metrics_version": "cms-evaluation-v2",
         "generated_at": datetime.now(UTC).isoformat(),
         "git_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -267,7 +310,7 @@ def main() -> None:
         "format": args.format,
         "model": settings.llm_model,
         "provider_host": urlsplit(settings.llm_base_url).hostname,
-        "scope": "Synthetic CMS-derived document extraction, administrative checks, and optional raster OCR. No clinical/RAG/fraud accuracy measurement. Variants are correlated; test partitions are patient-disjoint, not clinician-validated. Raster pages are generated, not original medical scans. Field matching is strict; failed attempts remain in rule-set accuracy and errors. Fields not attempted after an error are excluded from extraction accuracy. OCR WER ignores whitespace only and covers successfully transcribed pages.",
+        "scope": "Synthetic CMS-derived document extraction, administrative checks, and optional raster OCR. No clinical/RAG/fraud accuracy measurement. Variants are correlated; test partitions are patient-disjoint, not clinician-validated. Raster pages are generated, not original medical scans. Field matching is strict; failed and unattempted fields remain in extraction denominators. Populated fields are reported separately from empty fields. Hallucinated missing fields count observed nonempty predictions only; errors and unattempted fields are not counted as successful abstentions. OCR WER ignores whitespace only and covers successfully transcribed pages.",
         "metrics": summarize(rows, args.format),
         "results": rows,
     }
