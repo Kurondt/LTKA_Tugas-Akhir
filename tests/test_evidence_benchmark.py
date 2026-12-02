@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from ai_service.config import Settings
 from ai_service.main import create_app
+from ai_service.provider import ModelError
 from scripts import benchmark_evidence as benchmark
 from scripts.prepare_evidence import cms_cases, pubmed_cases
 from scripts.public_sources import pinned_download
@@ -120,6 +121,7 @@ def test_invalid_citations_do_not_become_successful_answers(monkeypatch):
 
 def test_metrics_include_wrong_answers_and_request_failures():
     base = {
+        "retrieved_reference_ids": ["source"],
         "gold_source_retrieved": True,
         "gold_source_cited": True,
         "verified_citations": 1,
@@ -137,6 +139,38 @@ def test_metrics_include_wrong_answers_and_request_failures():
     assert metrics["per_class"]["maybe"]["recall"] == 0
     assert metrics["confusion"]["maybe"]["error"] == 1
     assert metrics["accuracy_wilson_95"][0] < 1 / 3 < metrics["accuracy_wilson_95"][1]
+
+
+def test_provider_failure_does_not_count_as_an_observed_retrieval_miss(monkeypatch):
+    suite = suite_fixture()
+    app = create_app(Settings(_env_file=None, llm_api_key="test-only", llm_model="test-only"))
+
+    async def response(*args):
+        raise ModelError("Unavailable")
+
+    monkeypatch.setattr(app.state.model, "json", response)
+    with TestClient(app) as client:
+        failed = benchmark.evaluate(suite.cases[0], suite, client, "retrieved")
+    assert failed["error"] == "worker_or_provider_error"
+    assert failed["gold_source_retrieved"] is None
+    metrics = benchmark.summarize([failed])
+    assert metrics["retrieval_unobserved_cases"] == 1
+    assert metrics["gold_source_retrieved_at_5"] is None
+    observed = {
+        **failed,
+        "retrieved_reference_ids": ["gold"],
+        "gold_source_retrieved": True,
+    }
+    metrics = benchmark.summarize([failed, observed])
+    assert metrics["retrieval_observed_cases"] == 1
+    assert metrics["gold_source_retrieved_at_5"] == 1
+    assert metrics["gold_source_available_per_attempt"] == 0.5
+    assert metrics["answer_accuracy_per_attempt"] == 0
+    missed = {**observed, "retrieved_reference_ids": [], "gold_source_retrieved": False}
+    metrics = benchmark.summarize([failed, observed, missed])
+    assert metrics["retrieval_observed_cases"] == 2
+    assert metrics["gold_source_retrieved_at_5"] == 0.5
+    assert metrics["gold_source_available_per_attempt"] == pytest.approx(1 / 3)
 
 
 def test_checksum_mismatch_prevents_use_of_changed_cached_sources(tmp_path):

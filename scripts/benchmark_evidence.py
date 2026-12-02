@@ -20,6 +20,7 @@ from ai_service.config import ROOT, Settings
 from ai_service.main import create_app
 
 LABELS = ("yes", "no", "maybe")
+METRICS_VERSION = "evidence-evaluation-v2"
 QUESTION_PREFIX = "For this evidence-reading task, start your answer with exactly Yes, No, or Maybe, then explain briefly with citations. Use Maybe if the supplied evidence does not establish a yes/no answer. Research question: "
 
 
@@ -85,7 +86,7 @@ def evaluate(case: Case, suite: Suite, client: TestClient, mode: str) -> dict:
         "expected_answer": case.expected_answer,
         "predicted_answer": None,
         "status": "error",
-        "gold_source_retrieved": False,
+        "gold_source_retrieved": None,
         "gold_source_cited": False,
         "verified_citations": 0,
         "latency_seconds": time.perf_counter() - started,
@@ -113,6 +114,8 @@ def evaluate(case: Case, suite: Suite, client: TestClient, mode: str) -> dict:
 def summarize(rows: list[dict]) -> dict:
     total = len(rows)
     completed = [r for r in rows if r["status"] == "completed"]
+    retrieval_observed = [r for r in rows if "retrieved_reference_ids" in r]
+    gold_retrieved = sum(bool(r["gold_source_retrieved"]) for r in retrieval_observed)
     correct = sum(r["predicted_answer"] == r["expected_answer"] for r in rows)
     confusion = {label: {prediction: 0 for prediction in (*LABELS, "error")} for label in LABELS}
     for row in rows:
@@ -148,7 +151,12 @@ def summarize(rows: list[dict]) -> dict:
         "macro_f1": statistics.mean(m["f1"] for m in per_class.values() if m["f1"] is not None),
         "per_class": per_class,
         "confusion": confusion,
-        "gold_source_retrieved_at_5": sum(r["gold_source_retrieved"] for r in rows) / total,
+        "retrieval_observed_cases": len(retrieval_observed),
+        "retrieval_unobserved_cases": total - len(retrieval_observed),
+        "gold_source_retrieved_at_5": (
+            gold_retrieved / len(retrieval_observed) if retrieval_observed else None
+        ),
+        "gold_source_available_per_attempt": gold_retrieved / total,
         "gold_source_cited_per_attempt": sum(r["gold_source_cited"] for r in rows) / total,
         "verified_citations": sum(r["verified_citations"] for r in rows),
         "latency_seconds": {
@@ -196,6 +204,7 @@ def main() -> None:
             rows.append(row)
             print(f"{case.id}: {row['status']}", flush=True)
     report = {
+        "metrics_version": METRICS_VERSION,
         "generated_at": datetime.now(UTC).isoformat(),
         "git_revision": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
