@@ -5,7 +5,7 @@ from ai_service.models import Document, Evidence, Finding
 
 
 def normalized(value) -> str:
-    return re.sub(r"[^\w]", "", str(value or "").casefold())
+    return re.sub(r"[\W_]", "", str(value or "").casefold())
 
 
 def matching_identifier(left: str | None, right: str | None) -> bool:

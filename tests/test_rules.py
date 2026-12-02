@@ -73,8 +73,9 @@ def test_another_document_with_missing_keys_does_not_hide_a_known_claim_conflict
 
 
 @pytest.mark.parametrize("field", ["invoice_number", "provider"])
-def test_punctuation_only_invoice_keys_do_not_establish_a_duplicate(field):
-    fields = {"invoice_number": "INV-1", "provider": "Clinic A", field: "---"}
+@pytest.mark.parametrize("placeholder", ["---", "...", "___", "   "])
+def test_punctuation_only_invoice_keys_do_not_establish_a_duplicate(field, placeholder):
+    fields = {"invoice_number": "INV-1", "provider": "Clinic A", field: placeholder}
     assert "possible_duplicate" not in codes([doc(**fields)], [historical(**fields)])
 
 
