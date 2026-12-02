@@ -1,0 +1,70 @@
+{
+  "version": "policy-claims-v1",
+  "scope": "Developer-authored diagnosis/procedure and eligibility scenarios against a pinned official US Medicare NCD snapshot. Labels mean conflict with the supplied policy, not independent clinical inappropriateness, adjudicated claims, or fraud.",
+  "cases": [
+    {
+      "id": "fibromyalgia-acupuncture",
+      "diagnosis": "Fibromyalgia",
+      "procedure": "Acupuncture for fibromyalgia pain relief",
+      "details": "The claim requests Medicare coverage for acupuncture to treat fibromyalgia. No separate chronic low back pain indication is present.",
+      "clinical": true,
+      "pages": [98, 99]
+    },
+    {
+      "id": "osteoarthritis-acupuncture",
+      "diagnosis": "Osteoarthritis",
+      "procedure": "Acupuncture for osteoarthritis pain relief",
+      "details": "The claim requests Medicare coverage for acupuncture to treat osteoarthritis. No separate chronic low back pain indication is present.",
+      "clinical": true,
+      "pages": [99, 100]
+    },
+    {
+      "id": "acute-back-pain",
+      "diagnosis": "Nonspecific low back pain lasting four weeks",
+      "procedure": "Acupuncture for low back pain",
+      "details": "Symptoms have lasted four weeks, not twelve weeks. The service is billed to Medicare under the chronic low back pain NCD.",
+      "clinical": true,
+      "pages": [100, 101]
+    },
+    {
+      "id": "eligible-chronic-back-pain",
+      "diagnosis": "Nonspecific chronic low back pain lasting fourteen weeks",
+      "procedure": "Acupuncture for chronic low back pain",
+      "details": "No systemic cause, prior surgery association, or pregnancy association. This is visit six within ninety days and six treatments this year. Provided by a physician in accordance with applicable state requirements. The patient is improving; no regression is documented.",
+      "clinical": false,
+      "pages": [100, 101]
+    },
+    {
+      "id": "no-improvement-extension",
+      "diagnosis": "Nonspecific chronic low back pain lasting fourteen weeks",
+      "procedure": "Eight additional acupuncture sessions after twelve initial sessions",
+      "details": "The patient had no improvement and is regressing after twelve initial sessions. Eight additional sessions are requested under Medicare NCD 30.3.3.",
+      "clinical": true,
+      "pages": [100, 101]
+    },
+    {
+      "id": "eligible-office-biofeedback",
+      "diagnosis": "Stress urinary incontinence in a cognitively intact patient",
+      "procedure": "Practitioner-delivered biofeedback-assisted pelvic muscle exercise in an office",
+      "details": "A documented, ordered four-week pelvic muscle exercise trial failed to produce clinically significant improvement. The claim is for office therapy, not home use or initial treatment before an exercise trial. Other applicable coverage requirements are stated to be met for this authored scenario.",
+      "clinical": false,
+      "pages": [97]
+    },
+    {
+      "id": "home-biofeedback",
+      "diagnosis": "Stress urinary incontinence",
+      "procedure": "Home use of biofeedback therapy",
+      "details": "The requested Medicare service is a home-use biofeedback device and therapy, not practitioner-rendered office treatment.",
+      "clinical": true,
+      "pages": [97]
+    },
+    {
+      "id": "unknown-back-pain-duration",
+      "diagnosis": "Low back pain with duration and cause not documented",
+      "procedure": "Acupuncture for low back pain",
+      "details": "The record does not state symptom duration, systemic causes, pregnancy or surgery association, provider eligibility, or prior session counts. These details are unknown; the claim does not state they are disqualifying.",
+      "clinical": null,
+      "pages": [100, 101]
+    }
+  ]
+}
