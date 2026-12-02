@@ -83,9 +83,11 @@ export const chatSchema = z.object({
 });
 export const datasetSchema = z.object({
   manifest: z.object({
+    source: z.string().optional(),
     counts: z.object({
       prepared_cases: z.number(),
-      selected_encounters: z.number(),
+      selected_encounters: z.number().optional(),
+      selected_claims: z.number().optional(),
     }),
   }),
   cases: z.array(z.object({ id: z.string(), title: z.string() })),

@@ -215,6 +215,14 @@ func TestDatasetRoutesAreReadOnly(t *testing.T) {
 	if code != 404 {
 		t.Fatal("Unknown case must return 404")
 	}
+	code, data = request(t, handler, "GET", "/api/datasets/prepared", nil)
+	if code != 200 || bytes.Contains(data, []byte(`"documents"`)) {
+		t.Fatalf("Prepared dataset index must return summaries: %d %s", code, data)
+	}
+	code, data = request(t, handler, "GET", "/api/datasets/prepared/synthetic", nil)
+	if code != 200 || !bytes.Contains(data, []byte(`"currency":"USD"`)) {
+		t.Fatalf("Prepared dataset must preserve USD: %d %s", code, data)
+	}
 }
 
 func TestIncompleteWorkerReportIsNotPersisted(t *testing.T) {

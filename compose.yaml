@@ -33,7 +33,7 @@ services:
       DATABASE_URL: postgres://sentinel:${POSTGRES_PASSWORD:-sentinel_local_dev}@postgres:5432/sentinel?sslmode=disable
       AI_SERVICE_URL: http://ai:8001
       HTTP_ADDR: :8080
-      DATASET_PATH: /data/synthea/cases.json
+      DATASET_PATH: /data/cms/cases.json
     volumes:
       - ./data:/data:ro
     ports:

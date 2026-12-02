@@ -370,9 +370,9 @@ export default function App() {
                     value={documentJSON}
                     onChange={(e) => setDocumentJSON(e.target.value)}
                   />
-                  <label htmlFor="synthea-case">Synthea benchmark case</label>
+                  <label htmlFor="dataset-case">Synthetic benchmark case</label>
                   <select
-                    id="synthea-case"
+                    id="dataset-case"
                     defaultValue=""
                     disabled={busy}
                     onChange={(e) => {
@@ -380,7 +380,7 @@ export default function App() {
                       if (id)
                         void run(async () => {
                           const data = await api(
-                            `/api/datasets/synthea/${encodeURIComponent(id)}`,
+                            `/api/datasets/prepared/${encodeURIComponent(id)}`,
                             datasetCaseSchema,
                           );
                           setTitle(data.title);
@@ -392,7 +392,7 @@ export default function App() {
                     }}
                   >
                     <option value="">
-                      Select a prepared encounter and variant
+                      Select a prepared claim and variant
                     </option>
                     {dataset?.cases.map((c) => (
                       <option value={c.id} key={c.id}>
@@ -402,9 +402,10 @@ export default function App() {
                   </select>
                   {dataset && (
                     <p className="helper">
-                      {dataset.manifest.counts.prepared_cases} synthetic cases
-                      from {dataset.manifest.counts.selected_encounters}{" "}
-                      encounters. Labels describe injected anomalies.
+                      {dataset.manifest.source ?? "Prepared dataset"}:{" "}
+                      {dataset.manifest.counts.prepared_cases} synthetic cases.
+                      Labels describe injected administrative anomalies, not
+                      verified fraud or clinical correctness.
                     </p>
                   )}
                   <div className="editor-actions">
@@ -414,12 +415,12 @@ export default function App() {
                       onClick={() =>
                         void run(async () => {
                           setDataset(
-                            await api("/api/datasets/synthea", datasetSchema),
+                            await api("/api/datasets/prepared", datasetSchema),
                           );
                         })
                       }
                     >
-                      Load Synthea dataset
+                      Load prepared dataset
                     </button>
                     <button
                       className="text-button"

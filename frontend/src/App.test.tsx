@@ -235,7 +235,7 @@ test("indexes a reference and answers a question with a traceable citation", asy
   ).toBeInTheDocument();
 });
 
-test("loads a Synthea case into the editor without submitting it or changing its currency", async () => {
+test("loads a prepared CMS case into the editor without submitting it or changing its currency", async () => {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -243,12 +243,15 @@ test("loads a Synthea case into the editor without submitting it or changing its
       calls.push(`${options?.method ?? "GET"} ${url}`);
       if (url === "/api/health") return reply(health);
       if (url === "/api/claims" || url === "/api/knowledge") return reply([]);
-      if (url === "/api/datasets/synthea")
+      if (url === "/api/datasets/prepared")
         return reply({
-          manifest: { counts: { prepared_cases: 1, selected_encounters: 1 } },
+          manifest: {
+            source: "CMS DE-SynPUF",
+            counts: { prepared_cases: 1, selected_claims: 1 },
+          },
           cases: [{ id: "synthetic-case", title: "Synthetic encounter" }],
         });
-      if (url === "/api/datasets/synthea/synthetic-case")
+      if (url === "/api/datasets/prepared/synthetic-case")
         return reply({
           title: "Synthetic encounter",
           documents: [
@@ -268,11 +271,12 @@ test("loads a Synthea case into the editor without submitting it or changing its
   await screen.findByText("Start with one claim");
   await user.click(screen.getByRole("button", { name: "+ New claim" }));
   await user.click(
-    screen.getByRole("button", { name: "Load Synthea dataset" }),
+    screen.getByRole("button", { name: "Load prepared dataset" }),
   );
   await screen.findByRole("option", { name: "Synthetic encounter" });
+  expect(screen.getByText(/CMS DE-SynPUF: 1 synthetic cases/)).toBeVisible();
   await user.selectOptions(
-    screen.getByLabelText("Synthea benchmark case"),
+    screen.getByLabelText("Synthetic benchmark case"),
     "synthetic-case",
   );
   await waitFor(() =>

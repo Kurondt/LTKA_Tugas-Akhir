@@ -34,7 +34,7 @@ func main() {
 	if err = api.Migrate(db); err != nil {
 		log.Fatal("Cannot migrate PostgreSQL schema: ", err)
 	}
-	dataset := env("DATASET_PATH", filepath.Join("..", "data", "synthea", "cases.json"))
+	dataset := env("DATASET_PATH", filepath.Join("..", "data", "cms", "cases.json"))
 	handler := api.NewServer(db, api.NewWorker(env("AI_SERVICE_URL", "http://127.0.0.1:8001")), dataset).Handler()
 	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 6 * time.Minute, IdleTimeout: 60 * time.Second}
 	stopped := make(chan os.Signal, 1)

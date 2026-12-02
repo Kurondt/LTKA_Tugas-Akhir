@@ -40,6 +40,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("GET /api/datasets/synthea", s.dataset)
 	mux.HandleFunc("GET /api/datasets/synthea/{id}", s.dataset)
+	mux.HandleFunc("GET /api/datasets/prepared", s.dataset)
+	mux.HandleFunc("GET /api/datasets/prepared/{id}", s.dataset)
 	return mux
 }
 func send(w http.ResponseWriter, status int, value any) {
@@ -287,7 +289,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 func (s *Server) dataset(w http.ResponseWriter, r *http.Request) {
 	raw, err := os.ReadFile(s.DatasetPath)
 	if errors.Is(err, os.ErrNotExist) {
-		fail(w, 404, "Prepare the Synthea dataset first: uv run python -m scripts.prepare_synthea")
+		fail(w, 404, "Prepare a dataset first: uv run python -m scripts.prepare_cms --download. Set DATASET_PATH to the prepared cases.json file.")
 		return
 	}
 	if err != nil {
