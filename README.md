@@ -239,7 +239,7 @@ Evidence evaluation calls the same reference-assistant route and BM25 retrieval 
 
 The CMS preparation command also exports nine source pages to `data/clinical-sources/reference-pages/`. Upload relevant files through **Knowledge base** to use those official policy excerpts in the app. Each file identifies its original PDF page, URL, snapshot, and checksum. This is a US Medicare snapshot, not an automatically updated policy feed or an Indonesian claims policy; historical claims require the policy version effective on their service date.
 
-Extraction verifies explicit English `Service date` and `Registration date` labels containing ISO dates. A missing, conflicting, or altered extracted date raises a reviewable extraction error instead of allowing an apparently clean result. This check does not infer dates from free text or guarantee OCR correctness. CMS extraction reports distinguish populated fields from empty fields and include failed/unattempted fields in accuracy denominators.
+Extraction verifies explicit English `Service date` and `Registration date` labels containing ISO dates, and `Currency` labels containing a single three-letter code. Missing, conflicting, or altered extracted dates and changed/conflicting currencies raise reviewable extraction errors. In particular, a model-altered currency is blocked before it can create a false cross-document currency finding. These checks do not repair model outputs, infer ambiguous narrative values, or guarantee OCR correctness. CMS extraction reports distinguish populated fields from empty fields and include failed/unattempted fields in accuracy denominators.
 
 ## Architecture
 
