@@ -107,10 +107,13 @@ class Suite(BaseModel):
                     raise ValueError("A source patient crosses evaluation partitions.")
                 partitions[case.group_id] = case.split
         for family in FAMILIES:
-            if self.label_origin == "developer_authored_synthetic" and not {True, False} <= {
-                getattr(c.expected, family) for c in self.cases
-            }:
-                raise ValueError("Each family needs positive and negative controls.")
+            labels = {getattr(c.expected, family) for c in self.cases} - {None}
+            if (
+                self.label_origin == "developer_authored_synthetic"
+                and labels
+                and labels != {True, False}
+            ):
+                raise ValueError("Each labeled family needs positive and negative controls.")
         return self
 
 

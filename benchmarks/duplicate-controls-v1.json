@@ -1,0 +1,899 @@
+{
+  "version": "duplicate-controls-v1",
+  "label_origin": "developer_authored_synthetic",
+  "scope": "Sixteen authored development controls: eight duplicate review indicators and eight nonmatching controls. Includes legitimate resubmissions, which remain review indicators because no workflow authorization metadata is available. Labels do not establish duplicate payment, clinical appropriateness, or fraud. This suite does not label the clinical or data families.",
+  "source_manifest": {
+    "source": "Developer-authored synthetic fixtures",
+    "partition": "Development only; not an independent held-out evaluation"
+  },
+  "references": [
+    {
+      "id": "synthetic-terminology",
+      "filename": "synthetic-terminology.txt",
+      "page": 1,
+      "text": "Synthetic terminology: SIM-DUP and Office assessment. This code description is not a clinical appropriateness or coverage guideline."
+    }
+  ],
+  "cases": [
+    {
+      "id": "matching-invoice",
+      "rationale": "Same invoice and provider are a review indicator.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": "INV-1",
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": "INV-1",
+              "provider": "Clinic A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "corrected-resubmission",
+      "rationale": "A legitimate corrected amount still needs historical review; it is not a fraud label.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": "INV-1",
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 90.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 90\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": "INV-1",
+              "provider": "Clinic A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "matching-patient-date-amount",
+      "rationale": "Matching participant, service date, amount and currency identify a candidate without inventing invoice fields.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "missing-historical-provider",
+      "rationale": "Missing provider is unknown, not a conflicting known provider; the remaining keys identify a candidate.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "normalized-identifiers",
+      "rationale": "Identifier punctuation and case normalization preserve a matching invoice/provider key.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": "INV-001",
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-001\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": "inv 001",
+              "provider": "CLINIC A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: inv 001\nProvider: CLINIC A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "zero-amount",
+      "rationale": "Explicit zero is an amount, not an absent field.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 0.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 0\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 0.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 0\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "whitespace-replay",
+      "rationale": "Identical substantive transcript with line wrapping changes is a replay indicator without a billing amount.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": null,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": null,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\n\nDocument type: receipt\n\nParticipant ID: SYN-DUP-01\n\nService date: 2028-04-03\n\nRegistration date: 2028-04-02\n\nDiagnosis: SIM-DUP\n\nProcedure: Office assessment\n\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "legitimate-reattachment",
+      "rationale": "An authorized reattachment still matches history. Workflow authorization is not available to this detector; the label means review indicator, not invalid claim.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": "INV-1",
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": "INV-1",
+              "provider": "Clinic A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-provider-same-amount",
+      "rationale": "Known different providers prevent a weak nominal-amount match.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": "Clinic B",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nProvider: Clinic B\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": "Clinic A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-invoice-same-amount",
+      "rationale": "Known different invoices prevent the amount-only candidate; this does not prove both claims are valid.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": "INV-2",
+          "provider": "Clinic A",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-2\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": "INV-1",
+              "provider": "Clinic A",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nInvoice number: INV-1\nProvider: Clinic A\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-currency",
+      "rationale": "Nominal amounts in different currencies cannot establish the amount key.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "EUR",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: EUR"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-participant",
+      "rationale": "A similar document for a different participant does not match the participant key.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-02",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-02\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-service-day",
+      "rationale": "A repeated visit on a different service day does not match the date key.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-04",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-04\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "different-amount",
+      "rationale": "Without a shared invoice, a different total is not a matching amount key.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "SYN-DUP-01",
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 101.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 101\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "SYN-DUP-01",
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: SYN-DUP-01\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "missing-identifiers",
+      "rationale": "Similar text and equal totals without participant or invoice keys cannot establish a duplicate.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": null,
+          "invoice_number": null,
+          "provider": null,
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": null,
+              "invoice_number": null,
+              "provider": null,
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    },
+    {
+      "id": "punctuation-only-identifiers",
+      "rationale": "Punctuation-only values are not usable identifier matches.",
+      "documents": [
+        {
+          "filename": "claim.txt",
+          "document_type": "receipt",
+          "patient_name": null,
+          "participant_id": "---",
+          "invoice_number": "---",
+          "provider": "---",
+          "service_date": "2028-04-03",
+          "registration_date": "2028-04-02",
+          "diagnosis": "SIM-DUP",
+          "procedure": "Office assessment",
+          "total_amount": 100.0,
+          "currency": "USD",
+          "item_amounts": [],
+          "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: ---\nInvoice number: ---\nProvider: ---\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "prior",
+          "title": "Historical claim",
+          "documents": [
+            {
+              "filename": "claim.txt",
+              "document_type": "receipt",
+              "patient_name": null,
+              "participant_id": "...",
+              "invoice_number": "...",
+              "provider": "...",
+              "service_date": "2028-04-03",
+              "registration_date": "2028-04-02",
+              "diagnosis": "SIM-DUP",
+              "procedure": "Office assessment",
+              "total_amount": 100.0,
+              "currency": "USD",
+              "item_amounts": [],
+              "raw_text": "Synthetic claim fixture; no real patient information.\nDocument type: receipt\nParticipant ID: ...\nInvoice number: ...\nProvider: ...\nService date: 2028-04-03\nRegistration date: 2028-04-02\nDiagnosis: SIM-DUP\nProcedure: Office assessment\nTotal amount: 100\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": null
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["synthetic-terminology"],
+      "split": "development",
+      "variant": "authored_duplicate_control"
+    }
+  ]
+}

@@ -64,6 +64,26 @@ def test_authored_suite_has_all_families_controls_history_and_unknown_labels():
     assert any(len(c.documents) > 1 for c in data.cases)
 
 
+@pytest.mark.parametrize("mode", ["reviewed", "raw"])
+def test_duplicate_controls_preserve_resubmission_indicators_without_scoring_unknowns(
+    monkeypatch, mode
+):
+    data = benchmark.Suite.model_validate_json(
+        (ROOT / "benchmarks/duplicate-controls-v1.json").read_bytes()
+    )
+    fake_provider(monkeypatch, data)
+    rows = [benchmark.evaluate(c, data, settings(), mode) for c in data.cases]
+    assert all(r["status"] == "completed" for r in rows)
+    metrics = benchmark.summarize(rows)
+    duplicate = metrics["detection"]["combined"]["duplicate"]
+    assert duplicate["true_positive"] == duplicate["true_negative"] == 8
+    assert duplicate["false_positive"] == duplicate["false_negative"] == 0
+    assert metrics["exact_rule_codes_per_attempt"] == 1
+    for family in ("clinical", "data"):
+        assert metrics["detection"]["combined"][family]["labeled_attempts"] == 0
+        assert metrics["detection"]["combined"][family]["unknown_label_attempts"] == 16
+
+
 @pytest.mark.parametrize(
     "problem", ["duplicate", "reference", "rule", "family", "source", "no_controls"]
 )
