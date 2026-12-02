@@ -100,8 +100,8 @@ def test_actual_routes_preserve_history_cross_document_and_model_findings(monkey
         assert combined["false_positive"] == 0
     assert metrics["detection"]["rule"]["clinical"]["recall_on_completed"] == 0
     assert metrics["detection"]["model"]["duplicate"]["recall_on_completed"] == 0
-    assert metrics["detection"]["combined"]["clinical"]["insufficient_evidence_completed"] == 1
-    assert metrics["detection"]["combined"]["clinical"]["findings_on_insufficient_evidence"] == 0
+    assert metrics["detection"]["combined"]["clinical"]["unknown_label_completed"] == 1
+    assert metrics["detection"]["combined"]["clinical"]["findings_on_unknown_labels"] == 0
     assert metrics["extraction"]["exact_match"] == (1 if mode == "raw" else None)
     assert metrics["completed_with_missing_data_warnings"] == 1
     multi = next(r for r in rows if r["id"] == "multiple-anomaly-families")
@@ -193,7 +193,7 @@ def test_false_positives_misses_errors_and_unknowns_have_separate_denominators(m
     assert metrics["correct_per_labeled_attempt"] == 0.4
     assert metrics["detected_positives_per_positive_attempt"] == pytest.approx(1 / 3)
     assert metrics["errors_on_labeled"] == 1
-    assert metrics["findings_on_insufficient_evidence"] == 1
+    assert metrics["findings_on_unknown_labels"] == 1
 
 
 @pytest.mark.parametrize("arguments", [[], ["--live", "--concurrency", "4"]])

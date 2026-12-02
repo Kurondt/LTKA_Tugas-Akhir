@@ -20,6 +20,7 @@ from ai_service.config import ROOT, Settings
 from ai_service.main import create_app
 from ai_service.models import Document
 from scripts.benchmark_ai import Reference
+from scripts.benchmark_dataset import render_document, word_errors
 
 FAMILIES = ("duplicate", "clinical", "data")
 DATA_CODES = {
@@ -37,9 +38,9 @@ RULE_CODES = DATA_CODES | {"possible_duplicate"}
 
 class Expected(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    duplicate: bool
+    duplicate: bool | None
     clinical: bool | None
-    data: bool
+    data: bool | None
 
 
 class History(BaseModel):
@@ -56,15 +57,23 @@ class Case(BaseModel):
     documents: list[Document] = Field(min_length=1, max_length=10)
     history: list[History] = Field(default_factory=list)
     expected: Expected
-    expected_rule_codes: list[str]
+    expected_rule_codes: list[str] | None
     relevant_reference_ids: list[str] = Field(min_length=1)
+    split: Literal["development", "test"] | None = None
+    group_id: str | None = None
+    variant: str = "authored"
 
 
 class Suite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: str
-    label_origin: Literal["developer_authored_synthetic"]
+    label_origin: Literal[
+        "developer_authored_synthetic",
+        "real_records_controlled_mutations",
+        "developer_authored_official_policy",
+    ]
     scope: str
+    source_manifest: dict[str, Any] = Field(default_factory=dict)
     references: list[Reference] = Field(min_length=1)
     cases: list[Case] = Field(min_length=1)
 
@@ -74,12 +83,15 @@ class Suite(BaseModel):
         if len(ids) != len(self.references) or len({c.id for c in self.cases}) != len(self.cases):
             raise ValueError("Case and reference IDs must be unique.")
         for case in self.cases:
-            codes = set(case.expected_rule_codes)
+            codes = set(case.expected_rule_codes or [])
             if not set(case.relevant_reference_ids) <= ids or not codes <= RULE_CODES:
                 raise ValueError("Unknown reference or rule label.")
-            if case.expected.duplicate != (
-                "possible_duplicate" in codes
-            ) or case.expected.data != bool(codes & DATA_CODES):
+            if case.expected_rule_codes is not None and (
+                case.expected.duplicate is not None
+                and case.expected.duplicate != ("possible_duplicate" in codes)
+                or case.expected.data is not None
+                and case.expected.data != bool(codes & DATA_CODES)
+            ):
                 raise ValueError("Family labels disagree with authored rule labels.")
             if len({d.filename for d in case.documents}) != len(case.documents):
                 raise ValueError("Current document filenames must be unique.")
@@ -87,13 +99,23 @@ class Suite(BaseModel):
                 raise ValueError("Historical claim IDs must be unique within a case.")
             if any(not d.raw_text.strip() for d in case.documents):
                 raise ValueError("Each current document needs source text.")
+        partitions: dict[str, str] = {}
+        for case in self.cases:
+            if case.group_id and case.split:
+                if case.group_id in partitions and partitions[case.group_id] != case.split:
+                    raise ValueError("A source patient crosses evaluation partitions.")
+                partitions[case.group_id] = case.split
         for family in FAMILIES:
-            if not {True, False} <= {getattr(c.expected, family) for c in self.cases}:
+            if self.label_origin == "developer_authored_synthetic" and not {True, False} <= {
+                getattr(c.expected, family) for c in self.cases
+            }:
                 raise ValueError("Each family needs positive and negative controls.")
         return self
 
 
-def evaluate(case: Case, suite: Suite, settings: Settings, mode: str) -> dict:
+def evaluate(
+    case: Case, suite: Suite, settings: Settings, mode: str, format_name: str = "text"
+) -> dict:
     # One app/model per case isolates usage even when cases run concurrently.
     app = create_app(settings)
     started = time.perf_counter()
@@ -102,7 +124,12 @@ def evaluate(case: Case, suite: Suite, settings: Settings, mode: str) -> dict:
         "id": case.id,
         "input_mode": mode,
         "expected": case.expected.model_dump(),
-        "expected_rule_codes": sorted(case.expected_rule_codes),
+        "expected_rule_codes": sorted(case.expected_rule_codes)
+        if case.expected_rule_codes is not None
+        else None,
+        "split": case.split,
+        "group_id": case.group_id,
+        "variant": case.variant,
         "status": "error",
         "error_phase": None,
         "findings": [],
@@ -112,6 +139,8 @@ def evaluate(case: Case, suite: Suite, settings: Settings, mode: str) -> dict:
         if mode == "raw"
         else 0,
         "matched_populated_fields": 0,
+        "ocr_word_errors": 0,
+        "ocr_source_words": 0,
     }
     with TestClient(app) as client:
 
@@ -135,17 +164,26 @@ def evaluate(case: Case, suite: Suite, settings: Settings, mode: str) -> dict:
             documents = []
             if mode == "raw":
                 for index, source in enumerate(case.documents):
+                    filename = (
+                        Path(source.filename).stem
+                        + "."
+                        + ("txt" if format_name == "text" else format_name)
+                    )
                     response = request(
                         "extraction",
                         "/internal/extract",
                         files=[
-                            ("files", (source.filename, source.raw_text.encode(), "text/plain"))
+                            ("files", (filename, render_document(source.raw_text, format_name)))
                         ],
                     )
                     if response.status_code != 200:
                         row["error_phase"] = "extraction"
                         return row
                     document = response.json()["documents"][0]
+                    if format_name != "text":
+                        errors, words = word_errors(source.raw_text, document["raw_text"])
+                        row["ocr_word_errors"] += errors
+                        row["ocr_source_words"] += words
                     documents.append(document)
                     row["field_matches"][index] = {
                         k: document[k] == v for k, v in fields[index].items()
@@ -162,7 +200,7 @@ def evaluate(case: Case, suite: Suite, settings: Settings, mode: str) -> dict:
                 "/internal/analyze",
                 json={
                     "claim": {
-                        "title": "Synthetic evaluation claim",
+                        "title": "Evaluation claim",
                         "documents": documents,
                         "use_ai": True,
                     },
@@ -243,11 +281,9 @@ def detection(rows: list[dict], family: str, origin: str) -> dict:
             tp, sum(r["expected"][family] is True for r in labeled)
         ),
         "correct_per_labeled_attempt": ratio(tp + tn, len(labeled)),
-        "insufficient_evidence_attempts": len(unknown),
-        "insufficient_evidence_completed": len(observed_unknown),
-        "findings_on_insufficient_evidence": sum(
-            predicted(r, family, origin) for r in observed_unknown
-        ),
+        "unknown_label_attempts": len(unknown),
+        "unknown_label_completed": len(observed_unknown),
+        "findings_on_unknown_labels": sum(predicted(r, family, origin) for r in observed_unknown),
     }
 
 
@@ -256,6 +292,7 @@ def summarize(rows: list[dict]) -> dict:
     latency = sorted(r["latency_seconds"] for r in rows)
     fields = [v for r in rows for doc in r["field_matches"] for v in doc.values()]
     calls = [c for r in rows for c in r["calls"]]
+    rule_labeled = [r for r in rows if r["expected_rule_codes"] is not None]
     return {
         "attempts": len(rows),
         "completed": len(completed),
@@ -272,10 +309,12 @@ def summarize(rows: list[dict]) -> dict:
             sum(
                 {f["code"] for f in r["findings"] if f["origin"] == "rule"}
                 == set(r["expected_rule_codes"])
-                for r in completed
+                for r in rule_labeled
+                if r["status"] == "completed"
             ),
-            len(rows),
+            len(rule_labeled),
         ),
+        "rule_labeled_attempts": len(rule_labeled),
         "extraction": {
             "fields": len(fields),
             "exact_match": ratio(sum(fields), len(fields)),
@@ -289,6 +328,10 @@ def summarize(rows: list[dict]) -> dict:
             sum(r["gold_source_retrieved"] for r in completed), len(rows)
         ),
         "accepted_model_quotes": sum(r["accepted_model_quotes"] for r in completed),
+        "ocr_word_error_rate_on_observed_text": ratio(
+            sum(r["ocr_word_errors"] for r in rows), sum(r["ocr_source_words"] for r in rows)
+        ),
+        "ocr_observed_source_words": sum(r["ocr_source_words"] for r in rows),
         "latency_seconds": {
             "p50": statistics.median(latency),
             "p95": latency[math.ceil(len(latency) * 0.95) - 1],
@@ -311,9 +354,14 @@ def main() -> None:
     parser.add_argument("--input-mode", choices=["raw", "reviewed", "both"], default="both")
     parser.add_argument("--concurrency", type=int, choices=range(1, 4), default=1)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--format", choices=["text", "png", "jpeg", "pdf"], default="text")
+    parser.add_argument("--split", choices=["all", "development", "test"], default="all")
+    parser.add_argument("--limit", type=int)
     args = parser.parse_args()
     if not args.live:
         parser.error("Pass --live to authorize provider quota consumption.")
+    if args.limit is not None and not 1 <= args.limit <= 500:
+        parser.error("--limit must be between 1 and 500.")
     output = (
         args.output
         or ROOT / "data/benchmarks" / f"anomalies-{datetime.now(UTC):%Y%m%dT%H%M%S%fZ}.json"
@@ -325,9 +373,15 @@ def main() -> None:
         suite = Suite.model_validate_json(raw)
     except (OSError, ValueError) as exc:
         parser.error(f"Cannot load anomaly suite: {exc}")
+    cases = [c for c in suite.cases if args.split == "all" or c.split == args.split]
+    cases = cases[: args.limit]
+    if not cases:
+        parser.error("No cases in the requested partition.")
     settings = Settings()
     if not settings.ai_ready or settings.demo_mode:
         parser.error("Configure a model and API key with DEMO_MODE=false.")
+    if args.format != "text":
+        settings = settings.model_copy(update={"vision_enabled": True})
     modes = ["reviewed", "raw"] if args.input_mode == "both" else [args.input_mode]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = bool(
@@ -336,12 +390,12 @@ def main() -> None:
 
     def one(job):
         case, mode = job
-        row = evaluate(case, suite, settings, mode)
+        row = evaluate(case, suite, settings, mode, args.format)
         print(f"{case.id} {mode}: {row['status']}", flush=True)
         return row
 
     with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
-        rows = list(pool.map(one, [(case, mode) for mode in modes for case in suite.cases]))
+        rows = list(pool.map(one, [(case, mode) for mode in modes for case in cases]))
     report = {
         "generated_at": datetime.now(UTC).isoformat(),
         "git_revision": revision,
@@ -349,8 +403,10 @@ def main() -> None:
         "suite_version": suite.version,
         "suite_sha256": hashlib.sha256(raw).hexdigest(),
         "scope": suite.scope,
+        "source_manifest": suite.source_manifest,
+        "selection": {"split": args.split, "limit": args.limit, "format": args.format},
         "label_origin": suite.label_origin,
-        "metrics_version": "claim-anomalies-v1",
+        "metrics_version": "claim-anomalies-v2",
         "model": settings.llm_model,
         "provider_host": urlsplit(settings.llm_base_url).hostname,
         "configuration": {
@@ -358,7 +414,7 @@ def main() -> None:
             "timeout_seconds": settings.llm_timeout,
             "concurrency": args.concurrency,
         },
-        "limitations": "Authored synthetic functional cases, not independent expert labels or fraud judgments. Reviewed mode uses authored structured fields; raw mode uploads text before analysis. History is reviewed structured data supplied as available before submission. Uses real AI-worker /internal/extract and /internal/analyze, not Go/PostgreSQL/UI persistence or OCR. Modes share cases and are not independent samples. Completed-case confusion matrices exclude errors; strict per-attempt metrics retain them. Source/quote membership is not semantic validation; missing-data warnings do not enumerate all unavailable checks. No clinical accuracy or calibrated risk claim.",
+        "limitations": "Label origin and source provenance are explicit; controlled mutations are not natural or expert-labeled fraud. Unknown labels are excluded from binary metrics and findings on them are not false positives. Reviewed mode uses source structured fields; raw mode uploads source text or generated raster pages before analysis. Generated pages are not original hospital scans. OCR WER covers observed extracted text only; failed extractions remain errors. Endpoint usage retains the last inference per request, so multimodel OCR/extraction requests do not represent total token cost. History is reviewed structured data supplied as available before submission. Uses AI-worker routes, not Go/PostgreSQL/UI persistence. Modes share cases and are not independent samples. Completed-case confusion matrices exclude errors; strict per-attempt metrics retain them. Source/quote membership is not semantic validation; missing-data warnings do not enumerate all unavailable checks. No clinical accuracy or calibrated risk claim.",
         "metrics_by_input_mode": {
             mode: summarize([r for r in rows if r["input_mode"] == mode]) for mode in modes
         },
