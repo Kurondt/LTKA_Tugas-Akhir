@@ -1,5 +1,7 @@
 import json
 from typing import Any
+from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from pydantic import ValidationError
@@ -33,11 +35,15 @@ class ModelClient:
         }
         if s.llm_json_mode:
             body["response_format"] = {"type": "json_object"}
+        headers = {"Authorization": f"Bearer {s.llm_api_key}", "User-Agent": "sentinel/0.2.0"}
+        if urlsplit(s.llm_base_url).hostname == "opencode.ai":
+            # Each call sends a fresh conversation; keep its session distinct.
+            headers["x-opencode-session"] = "ses_" + uuid4().hex
         try:
             async with httpx.AsyncClient(timeout=s.llm_timeout) as client:
                 response = await client.post(
                     s.llm_base_url.rstrip("/") + "/chat/completions",
-                    headers={"Authorization": f"Bearer {s.llm_api_key}"},
+                    headers=headers,
                     json=body,
                 )
             if response.is_error:

@@ -128,6 +128,30 @@ def test_provider_extract_contract(monkeypatch):
     assert document.raw_text == "Patient name: Example"
 
 
+def test_opencode_requests_identify_the_app_and_independent_sessions(monkeypatch):
+    original = httpx.AsyncClient
+    sessions = []
+
+    def handler(request):
+        assert str(request.url) == "https://opencode.ai/inference/go/openai/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer test-secret"
+        assert request.headers["user-agent"].startswith("sentinel/")
+        session = request.headers["x-opencode-session"]
+        assert session and session not in sessions
+        sessions.append(session)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"status":"ok"}'}}]})
+
+    monkeypatch.setattr(
+        "ai_service.provider.httpx.AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+    )
+    client = ModelClient(model_settings(llm_base_url="https://opencode.ai/inference/go/openai/v1"))
+    for _ in range(2):
+        assert asyncio.run(client.json("Return JSON.", "Synthetic connection check.")) == {
+            "status": "ok"
+        }
+
+
 def test_model_citations_are_validated(monkeypatch):
     finding = {
         "code": "invented-code",
