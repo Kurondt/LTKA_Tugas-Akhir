@@ -1,0 +1,80 @@
+{
+  "version": "cms-policy-v1",
+  "label_origin": "Developer-authored policy-reading expectations checked against official CMS pages; not independent clinician or claim adjudication labels.",
+  "jurisdiction": "US Medicare only",
+  "snapshot": "CMS NCD Manual Chapter 1 Part 1, issued May 28, 2026; downloaded December 2, 2026",
+  "cases": [
+    {
+      "id": "edta-atherosclerosis",
+      "question": "According to NCD 20.21, is EDTA chelation therapy covered for treatment or prevention of atherosclerosis?",
+      "expected_answer": "no",
+      "pages": [53]
+    },
+    {
+      "id": "fibromyalgia-acupuncture",
+      "question": "According to NCD 30.3.1, is acupuncture covered specifically for fibromyalgia?",
+      "expected_answer": "no",
+      "pages": [98, 99]
+    },
+    {
+      "id": "home-biofeedback",
+      "question": "According to NCD 30.1.1, is home use of biofeedback therapy covered?",
+      "expected_answer": "no",
+      "pages": [97]
+    },
+    {
+      "id": "transcendental-meditation",
+      "question": "According to NCD 30.5, are transcendental meditation and training patients in its use covered?",
+      "expected_answer": "no",
+      "pages": [101, 102]
+    },
+    {
+      "id": "speaking-valve",
+      "question": "According to NCD 50.4, is a medically necessary tracheostomy speaking valve covered as an element that makes the trachea tube more effective?",
+      "expected_answer": "yes",
+      "pages": [110]
+    },
+    {
+      "id": "office-biofeedback",
+      "question": "According to NCD 30.1.1, is office biofeedback covered for stress or urge incontinence in cognitively intact patients after a documented failed four-week pelvic muscle exercise trial?",
+      "expected_answer": "yes",
+      "pages": [97]
+    },
+    {
+      "id": "initial-clbp-acupuncture",
+      "question": "According to NCD 30.3.3, are up to 12 acupuncture visits in 90 days covered for chronic low back pain lasting at least 12 weeks, with no identifiable systemic cause, no surgery or pregnancy association, and all practitioner requirements met?",
+      "expected_answer": "yes",
+      "pages": [100, 101]
+    },
+    {
+      "id": "additional-clbp-sessions",
+      "question": "According to NCD 30.3.3, can an otherwise eligible patient demonstrating improvement receive eight additional acupuncture sessions after the first twelve, within the annual twenty-treatment limit?",
+      "expected_answer": "yes",
+      "pages": [100]
+    },
+    {
+      "id": "unspecified-back-pain",
+      "question": "An acupuncture request states only back pain. Duration, systemic causes, pregnancy or surgery association, and practitioner qualifications are unknown. Is this request covered under NCD 30.3.3? Use Maybe if the missing eligibility information prevents a determination.",
+      "expected_answer": "maybe",
+      "pages": [100, 101]
+    },
+    {
+      "id": "initial-biofeedback-discretion",
+      "question": "For an initial office biofeedback treatment under NCD 30.1.1, the contractor's coverage decision is unknown. Is this initial treatment covered? Use Maybe when contractor discretion prevents a determination.",
+      "expected_answer": "maybe",
+      "pages": [97]
+    },
+    {
+      "id": "unknown-acupuncture-progress",
+      "question": "An otherwise eligible chronic low back pain patient requests eight more acupuncture sessions after twelve visits. Improvement or regression has not been documented. Are these additional sessions covered under NCD 30.3.3? Use Maybe when progress information is insufficient.",
+      "expected_answer": "maybe",
+      "pages": [100]
+    },
+    {
+      "id": "incomplete-cochlear-criteria",
+      "question": "A cochlear implantation request reports hearing loss but provides no speech recognition scores, contraindication assessment, or trial eligibility. Is this individual request covered under NCD 50.3? Use Maybe when the eligibility information is insufficient.",
+      "expected_answer": "maybe",
+      "pages": [109, 110]
+    }
+  ]
+}
