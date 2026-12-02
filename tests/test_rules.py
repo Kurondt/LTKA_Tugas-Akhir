@@ -62,6 +62,27 @@ def test_missing_values_do_not_create_duplicate():
     assert "possible_duplicate" not in codes([doc()], [historical()])
 
 
+def test_identical_record_replay_is_reviewable_without_fabricating_bill_amounts():
+    text = "Structured record transcript with participant ID A001, service date 2027-01-03, and fictional procedure Amber panel."
+    fields = {"participant_id": "A001", "service_date": date(2027, 1, 3), "raw_text": text}
+    current = doc(**fields)
+    assert current.total_amount is None and current.invoice_number is None
+    assert "possible_duplicate" in codes([current], [historical(**fields)])
+    wrapped = {**fields, "raw_text": text.replace("record transcript", "record\ntranscript")}
+    assert "possible_duplicate" in codes([current], [historical(**wrapped)])
+    assert "possible_duplicate" not in codes(
+        [current], [historical(**{**fields, "service_date": date(2027, 1, 4)})]
+    )
+    assert "possible_duplicate" not in codes(
+        [current], [historical(**{**fields, "participant_id": "OTHER"})]
+    )
+    assert "possible_duplicate" not in codes(
+        [current], [historical(**{**fields, "raw_text": text + " Updated procedure."})]
+    )
+    short = {**fields, "raw_text": "Generic header"}
+    assert "possible_duplicate" not in codes([doc(**short)], [historical(**short)])
+
+
 def test_name_punctuation_does_not_trigger_mismatch():
     assert "inconsistent_patient_name" not in codes(
         [doc(patient_name="Example A."), doc(patient_name="example a")]

@@ -124,14 +124,31 @@ def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]
             for d in documents
             for o in old_docs
         )
-        if invoice_match or duplicate:
-            add(
-                "possible_duplicate",
-                "Duplication",
-                "high",
-                "Possible match with a previous claim",
-                "Invoice and provider match, or participant, service date, and amount match. Check for resubmissions or revisions.",
+        replay = next(
+            (
+                (d, o)
+                for d in documents
+                for o in old_docs
+                if d.participant_id
+                and o.participant_id
+                and d.service_date
+                and normalized(d.participant_id) == normalized(o.participant_id)
+                and d.service_date == o.service_date
+                and len(re.sub(r"\s+", " ", d.raw_text).strip()) >= 80
+                and re.sub(r"\s+", " ", d.raw_text).strip()
+                == re.sub(r"\s+", " ", o.raw_text).strip()
+            ),
+            None,
+        )
+        if invoice_match or duplicate or replay:
+            replay_only = replay is not None and not (invoice_match or duplicate)
+            evidence = (
                 [
+                    (replay[0].filename, replay[0].raw_text[:400]),
+                    (f"claim:{previous['id']}", replay[1].raw_text[:400]),
+                ]
+                if replay_only and replay is not None
+                else [
                     (
                         "current claim",
                         f"{c['participant_id']}; {c['service_date']}; {c['total_amount']}",
@@ -140,7 +157,17 @@ def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]
                         f"claim:{previous['id']}",
                         f"{previous['title']}: {old['participant_id']}; {old['service_date']}; {old['total_amount']}",
                     ),
-                ],
+                ]
+            )
+            add(
+                "possible_duplicate",
+                "Duplication",
+                "high",
+                "Possible match with a previous claim",
+                "Participant and service date match with an identical document transcript (ignoring whitespace). Check for legitimate resubmissions or repeated uploads; no billing amount is inferred."
+                if replay_only
+                else "Invoice and provider match, or participant, service date, and amount match. Check for resubmissions or revisions.",
+                evidence,
             )
 
     peers = []
