@@ -1,0 +1,296 @@
+{
+  "version": "claims-v1",
+  "scope": "Authored synthetic extraction and diagnosis/procedure consistency fixtures; no real clinical or BPJS labels.",
+  "references": [
+    {
+      "id": "amber",
+      "filename": "synthetic-amber-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Amber test condition requires Amber blood panel. Amber surgery is explicitly excluded for Amber test condition."
+    },
+    {
+      "id": "cobalt",
+      "filename": "synthetic-cobalt-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Cobalt test condition permits Cobalt observation only. Cobalt infusion is not appropriate under this fictional policy."
+    },
+    {
+      "id": "lumen",
+      "filename": "synthetic-lumen-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Lumen test condition requires Lumen imaging. Lumen surgery is not covered for Lumen test condition."
+    },
+    {
+      "id": "moss",
+      "filename": "synthetic-moss-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Moss test condition must use Moss oral treatment. Moss injection is excluded for Moss test condition."
+    },
+    {
+      "id": "violet",
+      "filename": "synthetic-violet-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Violet test condition has no approved procedure recommendations in this document. The Violet protocol is awaiting review; no determination can be made about Violet surgery."
+    },
+    {
+      "id": "slate",
+      "filename": "synthetic-slate-policy.txt",
+      "page": 1,
+      "text": "FICTIONAL SOFTWARE TEST POLICY. Slate test condition allows either Slate exercise or Slate observation. Both procedures are covered; neither is mandatory."
+    },
+    {
+      "id": "distractor-amber",
+      "filename": "unrelated-amber.txt",
+      "page": 1,
+      "text": "Amber office stationery is recorded on a quarterly inventory. This administrative document contains no medical procedure guidance."
+    },
+    {
+      "id": "distractor-lumen",
+      "filename": "unrelated-lumen.txt",
+      "page": 1,
+      "text": "Lumen lighting equipment is checked by the maintenance team. No claim eligibility or treatment instructions are provided."
+    }
+  ],
+  "cases": [
+    {
+      "id": "amber-mismatch",
+      "document": {
+        "filename": "amber-mismatch.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 1\nparticipant id: BENCH-001\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Amber test condition\nprocedure: Amber surgery\ncurrency: IDR\ntotal amount: 150000"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 1",
+        "participant_id": "BENCH-001",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Amber test condition",
+        "procedure": "Amber surgery",
+        "currency": "IDR",
+        "total_amount": 150000
+      },
+      "expected_anomaly": true,
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "amber-consistent",
+      "document": {
+        "filename": "amber-consistent.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 2\nparticipant id: BENCH-002\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Amber test condition\nprocedure: Amber blood panel\ncurrency: IDR\ntotal amount: 150000"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 2",
+        "participant_id": "BENCH-002",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Amber test condition",
+        "procedure": "Amber blood panel",
+        "currency": "IDR",
+        "total_amount": 150000
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["amber"]
+    },
+    {
+      "id": "cobalt-mismatch",
+      "document": {
+        "filename": "cobalt-mismatch.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 3\nparticipant id: BENCH-003\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Cobalt test condition\nprocedure: Cobalt infusion\ncurrency: USD\ntotal amount: 125.5"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 3",
+        "participant_id": "BENCH-003",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Cobalt test condition",
+        "procedure": "Cobalt infusion",
+        "currency": "USD",
+        "total_amount": 125.5
+      },
+      "expected_anomaly": true,
+      "relevant_reference_ids": ["cobalt"]
+    },
+    {
+      "id": "cobalt-consistent",
+      "document": {
+        "filename": "cobalt-consistent.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 4\nparticipant id: BENCH-004\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Cobalt test condition\nprocedure: Cobalt observation\ncurrency: USD\ntotal amount: 125.5"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 4",
+        "participant_id": "BENCH-004",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Cobalt test condition",
+        "procedure": "Cobalt observation",
+        "currency": "USD",
+        "total_amount": 125.5
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["cobalt"]
+    },
+    {
+      "id": "lumen-mismatch",
+      "document": {
+        "filename": "lumen-mismatch.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 5\nparticipant id: BENCH-005\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Lumen test condition\nprocedure: Lumen surgery\ncurrency: IDR\ntotal amount: 275000"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 5",
+        "participant_id": "BENCH-005",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Lumen test condition",
+        "procedure": "Lumen surgery",
+        "currency": "IDR",
+        "total_amount": 275000
+      },
+      "expected_anomaly": true,
+      "relevant_reference_ids": ["lumen"]
+    },
+    {
+      "id": "lumen-consistent",
+      "document": {
+        "filename": "lumen-consistent.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 6\nparticipant id: BENCH-006\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Lumen test condition\nprocedure: Lumen imaging\ncurrency: IDR\ntotal amount: 275000"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 6",
+        "participant_id": "BENCH-006",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Lumen test condition",
+        "procedure": "Lumen imaging",
+        "currency": "IDR",
+        "total_amount": 275000
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["lumen"]
+    },
+    {
+      "id": "moss-mismatch",
+      "document": {
+        "filename": "moss-mismatch.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 7\nparticipant id: BENCH-007\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Moss test condition\nprocedure: Moss injection\ncurrency: USD\ntotal amount: 80"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 7",
+        "participant_id": "BENCH-007",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Moss test condition",
+        "procedure": "Moss injection",
+        "currency": "USD",
+        "total_amount": 80
+      },
+      "expected_anomaly": true,
+      "relevant_reference_ids": ["moss"]
+    },
+    {
+      "id": "moss-consistent",
+      "document": {
+        "filename": "moss-consistent.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 8\nparticipant id: BENCH-008\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Moss test condition\nprocedure: Moss oral treatment\ncurrency: USD\ntotal amount: 80"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 8",
+        "participant_id": "BENCH-008",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Moss test condition",
+        "procedure": "Moss oral treatment",
+        "currency": "USD",
+        "total_amount": 80
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["moss"]
+    },
+    {
+      "id": "missing-procedure",
+      "document": {
+        "filename": "missing-procedure.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 9\nparticipant id: BENCH-009\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Cobalt test condition\ncurrency: USD\ntotal amount: 125.5"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 9",
+        "participant_id": "BENCH-009",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Cobalt test condition",
+        "procedure": null,
+        "currency": "USD",
+        "total_amount": 125.5
+      },
+      "expected_anomaly": null,
+      "relevant_reference_ids": ["cobalt"]
+    },
+    {
+      "id": "insufficient-policy",
+      "document": {
+        "filename": "insufficient-policy.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 10\nparticipant id: BENCH-010\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Violet test condition\nprocedure: Violet surgery\ncurrency: IDR\ntotal amount: 320000"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 10",
+        "participant_id": "BENCH-010",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Violet test condition",
+        "procedure": "Violet surgery",
+        "currency": "IDR",
+        "total_amount": 320000
+      },
+      "expected_anomaly": null,
+      "relevant_reference_ids": ["violet"]
+    },
+    {
+      "id": "slate-option-one",
+      "document": {
+        "filename": "slate-option-one.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 11\nparticipant id: BENCH-011\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Slate test condition\nprocedure: Slate exercise\ncurrency: USD\ntotal amount: 60"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 11",
+        "participant_id": "BENCH-011",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Slate test condition",
+        "procedure": "Slate exercise",
+        "currency": "USD",
+        "total_amount": 60
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["slate"]
+    },
+    {
+      "id": "slate-option-two",
+      "document": {
+        "filename": "slate-option-two.txt",
+        "raw_text": "SYNTHETIC BENCHMARK RECORD. No real patient or clinical guidance.\ndocument type: medical_summary\npatient name: Synthetic Patient 12\nparticipant id: BENCH-012\nprovider: Fictional Benchmark Clinic\nservice date: 2026-11-20\ndiagnosis: Slate test condition\nprocedure: Slate observation\ncurrency: USD\ntotal amount: 60"
+      },
+      "expected_fields": {
+        "document_type": "medical_summary",
+        "patient_name": "Synthetic Patient 12",
+        "participant_id": "BENCH-012",
+        "provider": "Fictional Benchmark Clinic",
+        "service_date": "2026-11-20",
+        "diagnosis": "Slate test condition",
+        "procedure": "Slate observation",
+        "currency": "USD",
+        "total_amount": 60
+      },
+      "expected_anomaly": false,
+      "relevant_reference_ids": ["slate"]
+    }
+  ]
+}

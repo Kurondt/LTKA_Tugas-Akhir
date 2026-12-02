@@ -17,8 +17,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "format:config": "prettier --write \"../*.md\" \"../*.yaml\" \"../.github/**/*.{yml,yaml,md}\" \"../.vscode/*.json\" ../.pre-commit-config.yaml ../.yamllint.yaml",
-    "format:config:check": "prettier --check \"../*.md\" \"../*.yaml\" \"../.github/**/*.{yml,yaml,md}\" \"../.vscode/*.json\" ../.pre-commit-config.yaml ../.yamllint.yaml"
+    "format:config": "prettier --write \"../*.md\" \"../*.yaml\" \"../.github/**/*.{yml,yaml,md}\" \"../.vscode/*.json\" \"../benchmarks/**/*.json\" ../.pre-commit-config.yaml ../.yamllint.yaml",
+    "format:config:check": "prettier --check \"../*.md\" \"../*.yaml\" \"../.github/**/*.{yml,yaml,md}\" \"../.vscode/*.json\" \"../benchmarks/**/*.json\" ../.pre-commit-config.yaml ../.yamllint.yaml"
   },
   "dependencies": {
     "react": "^19.3.1",

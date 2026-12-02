@@ -102,6 +102,20 @@ uv run python -m scripts.verify_synthea
 
 For container changes, validate and build the stack with Docker; CI also runs Hadolint and routed frontend/API HTTP checks. State any checks you could not run instead of reporting them as passed.
 
+## Live AI benchmark
+
+Run the versioned synthetic extraction and RAG evaluation with an explicitly configured provider:
+
+```powershell
+uv run --locked python -m scripts.benchmark_ai --live --concurrency 2
+```
+
+This consumes provider quota. `DEMO_MODE` must be false. The default suite, `benchmarks/claims-v1.json`, contains four mismatches, six consistent cases, and two insufficient-evidence cases with authored labels and fictional policies. Labels never enter model messages. Do not tune prompts against the reported cases and present the same cases as an independent test set. New clinical claims require a separate, appropriately reviewed dataset.
+
+The ignored report at `data/benchmarks/latest.json` records the suite hash, code revision, dirty-worktree status, model, extraction field matches, retrieval recall@5, detection precision/recall/F1, insufficient-evidence findings, errors, latency, and provider-reported tokens. API or evidence-validation failures reduce completion and strict accuracy; they are never counted as clean claims. Accepted quotation counts follow validation and do not establish clinical correctness or raw citation precision. This text benchmark does not measure OCR accuracy.
+
+Use `--repeats 2` to assess variation; repeated cases are not independent samples. Provide both `--input-usd-per-million` and `--output-usd-per-million` only when a base list-price estimate is useful. Without rates or complete token usage, cost remains null. Estimates exclude subscription charges, cache discounts, and time/region multipliers, and do not represent an OpenCode Go invoice. Reports exclude keys, raw source text, model responses, and provider error bodies.
+
 ## GitHub workflows and dependency updates
 
 The issue chooser provides setup, bug, and feature forms. Use synthetic reproductions and follow the security reporting link for vulnerabilities. The pull request template captures behavior changes, compatibility implications, and verification results.

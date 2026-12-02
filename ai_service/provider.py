@@ -17,8 +17,10 @@ class ModelError(Exception):
 class ModelClient:
     def __init__(self, settings: Settings):
         self.settings = settings
+        self.last_usage: dict[str, Any] | None = None
 
     async def json(self, system: str, user) -> dict:
+        self.last_usage = None
         s = self.settings
         if not s.ai_ready:
             raise ModelError("Set LLM_API_KEY and LLM_MODEL in .env, then restart the server.")
@@ -51,7 +53,10 @@ class ModelClient:
                 raise ModelError(
                     f"Model API returned HTTP {response.status_code}. Check configuration, quota, and JSON/vision support."
                 )
-            raw = response.json()["choices"][0]["message"]["content"]
+            envelope = response.json()
+            usage = envelope.get("usage")
+            self.last_usage = usage if isinstance(usage, dict) else None
+            raw = envelope["choices"][0]["message"]["content"]
             if raw.startswith("```"):
                 raw = (
                     raw.strip()

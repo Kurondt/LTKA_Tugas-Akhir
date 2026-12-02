@@ -68,4 +68,4 @@ repos:
         entry: npm --prefix frontend run format:config:check
         language: system
         pass_filenames: false
-        files: ^([^/]+\.md|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml|\.github/.*\.(ya?ml|md)|\.vscode/.*\.json)$
+        files: ^([^/]+\.md|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml|\.github/.*\.(ya?ml|md)|\.vscode/.*\.json|benchmarks/.*\.json)$
