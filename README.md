@@ -19,11 +19,11 @@ Sentinel detects anomalies across medical claim documents and submission history
 
 The project targets three anomaly families:
 
-| Anomaly family                          | Current detection behavior                                                                                                                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Duplicate claims or bills               | Compare invoice and provider, or participant, service date, amount, and currency against previous claims. Matches are indicators for review, including possible legitimate resubmissions. |
-| Diagnosis and procedure inconsistencies | Use RAG to flag mismatches supported by quotations from both claim documents and relevant references. Missing evidence prevents a supported finding; it does not establish consistency.   |
-| Data or submission-pattern anomalies    | Compare identity, dates, amounts, and currencies across documents; check date order and line item totals; flag amounts above a heuristic threshold relative to comparable history.        |
+| Anomaly family                          | Current detection behavior                                                                                                                                                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate claims or bills               | Compare invoice/provider or participant/date/amount/currency against history. Also flag an identical substantial document transcript with matching participant and service date, without requiring a fabricated amount. Matches may be legitimate resubmissions. |
+| Diagnosis and procedure inconsistencies | Use RAG to flag mismatches supported by quotations from both claim documents and relevant references. Missing evidence prevents a supported finding; it does not establish consistency.                                                                          |
+| Data or submission-pattern anomalies    | Compare identity, dates, amounts, and currencies across documents; check date order and line item totals; flag amounts above a heuristic threshold relative to comparable history.                                                                               |
 
 OCR, reference retrieval, and the reference assistant support these checks. The central output is a claim anomaly report with review priority and reasons. An anomaly is not proof of fraud, and the priority score is not a calibrated fraud probability.
 
@@ -163,7 +163,33 @@ uv run --locked python -m scripts.benchmark_anomalies --live --input-mode both -
 
 This consumes provider quota and calls the production AI worker routes. `reviewed` sends authored structured fields to `/internal/analyze`; `raw` uploads source text to `/internal/extract` before analysis. Both supply prior claims as reviewed structured history. The modes share cases and are reported separately. This benchmark exercises AI-worker processing; it does not exercise Go/PostgreSQL persistence, the browser interface, or image OCR.
 
-Reports distinguish rule, model, and combined findings, with per-family confusion matrices, precision/recall/F1, false positives, strict per-attempt results, extraction matches, errors by phase, priority scores, latency, and observed token usage. A date extraction rejection stays an error. The default output uses a timestamp under `data/benchmarks/`; `--output` selects another new file, and existing reports cannot be overwritten. These are small, authored functional cases with fictional policies, not independent clinical validation. CI tests the benchmark with a simulated provider and never consumes API quota.
+Reports distinguish rule, model, and combined findings, with per-family confusion matrices, precision/recall/F1, false positives, strict per-attempt results, extraction matches, errors by phase, priority scores, latency, and observed token usage. A date extraction rejection stays an error. Unknown labels are excluded from binary scoring; an unmodified real record is not assumed anomaly-free. The default output uses a timestamp under `data/benchmarks/`; `--output` selects another new file, and existing reports cannot be overwritten. These are small functional evaluations, not independent clinical validation. CI tests the benchmark with a simulated provider and never consumes API quota.
+
+### Real hospital records and official policy scenarios
+
+The open [MIMIC-IV Clinical Database Demo v2.2](https://physionet.org/content/mimic-iv-demo/2.2/) contains deidentified records from 100 real hospital patients, without free-text notes. Sentinel downloads only the required admission, diagnosis, procedure, and terminology tables with pinned SHA-256 checksums. The adapter preserves ICD versions, leading zeros, and shifted source dates. It creates derived structured extracts, not original claim forms or scans. Missing patient names, invoice numbers, financial amounts, and billing providers remain absent; `XXX` denotes no source currency.
+
+```powershell
+uv run --locked python -m scripts.prepare_mimic --download --patients 8
+uv run --locked python -m scripts.benchmark_anomalies --live --suite data/mimic/anomalies.json --split test --limit 12 --input-mode both --concurrency 2
+```
+
+Preparation produces six variants per selected patient: unmodified, matching-document control, replay into fixture history, distinct-history control, participant-ID conflict, and date-order mutation. Only controlled administrative indicators receive labels. Original-record anomaly status and diagnosis/procedure appropriateness remain unknown. History is constructed evaluation context, not observed claim submission history. Patient groups and distinct-history controls remain within their assigned partition. The registration field maps to hospital admission day solely for chronological checks; shifted dates are not calendar dates for policy adjudication.
+
+Contains information from MIMIC-IV Clinical Database Demo v2.2, made available under the [Open Database License v1.0](https://physionet.org/content/mimic-iv-demo/view-license/2.2/). Source: Johnson et al. (2023), PhysioNet, [DOI: 10.13026/dp1f-ex47](https://doi.org/10.13026/dp1f-ex47). Source and derived databases retain ODbL separately from Sentinel's AGPL code. Notices stay with ignored downloaded data; the published adapter provides the derivation method. Credentialed/full MIMIC data is not downloaded by these commands.
+
+For diagnosis/procedure reference conflicts, the separate policy suite uses actual CMS NCD pages and eight authored claim-shaped scenarios:
+
+```powershell
+uv run --locked python -m scripts.prepare_policy_claims --download
+uv run --locked python -m scripts.benchmark_anomalies --live --suite data/clinical-sources/claim-anomalies.json --input-mode both --concurrency 2
+```
+
+These labels mean conflict with the supplied US Medicare policy snapshot, not expert clinical inappropriateness or adjudicated real claims. The model explains explicit policy exclusions as coverage concerns; code dictionaries alone are insufficient to establish a clinical mismatch. This suite is evaluated separately from real MIMIC records, whose clinical labels remain unknown. Neither source supplies verified fraud labels for all three anomaly families.
+
+Use `--format png`, `--format jpeg`, or `--format pdf` with raw mode to test generated document pages through OCR, extraction, and anomaly analysis. Vision is enabled for that benchmark process only. These pages are rendered from source extracts and are not original hospital scans. Reports retain OCR word error rate on observed transcripts plus downstream errors. Endpoint token usage records the last inference per request, so image OCR plus extraction usage is incomplete and must not be interpreted as total cost.
+
+The [CMS CERT public-use dataset](https://data.cms.gov/provider-compliance/fee-for-service-error-rate-improper-payment/medicare-fee-for-service-comprehensive-error-rate-testing) is another relevant real-claim source with independent payment review decisions. Its public fields do not supply complete diagnosis context, patient identity, and original documents for all three checks. Direct catalog/data access returned HTTP 403 during this integration, so CERT records are not ingested or reported as evaluated. Improper-payment decisions must not be relabeled as fraud or diagnosis/procedure mismatch labels.
 
 ### Focused diagnosis and procedure benchmark
 
