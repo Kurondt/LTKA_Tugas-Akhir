@@ -4,7 +4,7 @@
 
 # Sentinel
 
-**AI-assisted medical claim review with traceable evidence.**
+**AI-assisted medical claim anomaly detection with traceable evidence.**
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 [![Checks](https://github.com/Kurondt/LTKA_Tugas-Akhir/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Kurondt/LTKA_Tugas-Akhir/actions/workflows/checks.yml)
@@ -15,7 +15,17 @@
 
 </div>
 
-Sentinel helps reviewers examine medical claims by bringing document extraction, administrative checks, reference-grounded AI analysis, and reviewer notes into one workspace. It highlights inconsistencies and connects findings to supporting document text so reviewers can inspect the evidence before making a decision.
+Sentinel detects anomalies across medical claim documents and submission history so reviewers can prioritize examination. It extracts claim fields, compares documents and previous submissions, and uses reference-grounded AI to flag diagnosis and procedure inconsistencies. Reports present a review priority, anomaly indicators, and supporting evidence; the final assessment belongs to the reviewer.
+
+The project targets three anomaly families:
+
+| Anomaly family                          | Current detection behavior                                                                                                                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate claims or bills               | Compare invoice and provider, or participant, service date, amount, and currency against previous claims. Matches are indicators for review, including possible legitimate resubmissions. |
+| Diagnosis and procedure inconsistencies | Use RAG to flag mismatches supported by quotations from both claim documents and relevant references. Missing evidence prevents a supported finding; it does not establish consistency.   |
+| Data or submission-pattern anomalies    | Compare identity, dates, amounts, and currencies across documents; check date order and line item totals; flag amounts above a heuristic threshold relative to comparable history.        |
+
+OCR, reference retrieval, and the reference assistant support these checks. The central output is a claim anomaly report with review priority and reasons. An anomaly is not proof of fraud, and the priority score is not a calibrated fraud probability.
 
 ## Features
 
@@ -133,6 +143,18 @@ The Synthea encounter adapter remains available with `uv run --locked python -m 
 
 ## Evaluation
 
+The primary evaluation target is anomaly detection on claims and their submission history. Track each of the three anomaly families separately; biomedical question-answering accuracy and OCR transcription quality are supporting measurements.
+
+| Target                                  | Existing validation                                                                                                                                                | Remaining evidence gap                                                                                                                                  |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate claims or bills               | Rule tests cover matching identities/dates/amounts, invoice/provider matches, different providers or currencies, missing values, and repeated matches.             | No independent claim-level duplicate benchmark yet measures precision and recall on real resubmissions and unrelated claims.                            |
+| Diagnosis and procedure inconsistencies | A live synthetic extraction + RAG benchmark covers mismatches, consistent claims, and insufficient evidence.                                                       | No independent expert-labeled claim mismatch evaluation yet; biomedical QA labels do not fill this gap.                                                 |
+| Data and submission-pattern anomalies   | Rule tests cover cross-document conflicts, date order, billing arithmetic, and amount outliers. Live CMS-derived cases cover identity, amount, and date mutations. | Original hospital documents and representative historical patterns remain unvalidated. Injected labels describe controlled changes, not verified fraud. |
+
+Measure precision, recall, F1, and false positives for each anomaly family. Report extraction failures, unavailable checks, and rejected model evidence separately. An extraction error that blocks a claim is not a successfully detected anomaly. Correctly transcribed text or an answered reference question is not evidence that the claim detector works. See [CONTRIBUTING.md](CONTRIBUTING.md#claim-anomaly-evaluation) for the claim-level evaluation contract.
+
+### Diagnosis and procedure anomaly benchmark
+
 Sentinel includes a versioned benchmark for model extraction and reference-grounded diagnosis and procedure review. Its 12 authored synthetic cases cover four mismatches, six consistent claims, and two cases with insufficient evidence. Expected labels are kept separate from model inputs.
 
 With a model provider configured and `DEMO_MODE=false`, run:
@@ -145,6 +167,8 @@ The command consumes provider quota and writes a report to `data/benchmarks/late
 
 The cases use fictional policies. Results measure performance on these synthetic fixtures; they do not establish clinical correctness, BPJS claim accuracy, or OCR accuracy. Repeated cases help assess variation but are not independent samples. See [Live AI benchmark](CONTRIBUTING.md#live-ai-benchmark) for configuration and interpretation.
 
+### Data anomaly and extraction benchmark
+
 To measure AI extraction and administrative consistency on the CMS-derived test partition, run:
 
 ```powershell
@@ -153,7 +177,9 @@ uv run --locked python -m scripts.benchmark_dataset --live --limit 8
 
 Use `--format png`, `--format jpeg`, or `--format pdf` to also measure OCR on generated raster pages with an image-capable model. This enables vision for that benchmark process only. Reports include exact field matches, administrative rule-set accuracy, errors, OCR word error rate where applicable, latency, and tokens. These tests do not measure clinical/RAG accuracy or performance on original hospital scans. Results are saved to `data/benchmarks/cms-latest.json`; choose a separate `--output` file for each format.
 
-Sentinel also evaluates the reference assistant against external evidence:
+### Supporting evidence-reading and OCR benchmarks
+
+Sentinel also evaluates the reference assistant against external evidence. These tests diagnose supporting components and do not substitute for the three claim-anomaly evaluations above:
 
 | Source                                                                                                                             | Labels and scope                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
