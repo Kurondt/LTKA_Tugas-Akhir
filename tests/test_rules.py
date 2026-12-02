@@ -47,6 +47,47 @@ def test_duplicate_identity_date_and_zero_amount():
     assert "possible_duplicate" in codes([doc(**fields)], [historical(**fields)])
 
 
+@pytest.mark.parametrize(
+    ("current", "previous"),
+    [
+        ({"provider": "Clinic A"}, {"provider": "Clinic B"}),
+        ({"invoice_number": "INV-2"}, {"invoice_number": "INV-1"}),
+        ({"participant_id": "---"}, {"participant_id": "..."}),
+    ],
+)
+def test_matching_nominal_amount_does_not_override_distinct_claim_identifiers(current, previous):
+    common = {"participant_id": "A001", "service_date": date(2028, 4, 3), "total_amount": 100}
+    assert "possible_duplicate" not in codes(
+        [doc(**{**common, **current})], [historical(**{**common, **previous})]
+    )
+
+
+@pytest.mark.parametrize("field", ["provider", "invoice_number"])
+def test_another_document_with_missing_keys_does_not_hide_a_known_claim_conflict(field):
+    common = {"participant_id": "A001", "service_date": date(2028, 4, 3), "total_amount": 100}
+    documents = [
+        doc(**common, **{field: "CURRENT"}),
+        Document(filename="summary.txt", **common),
+    ]
+    assert "possible_duplicate" not in codes(documents, [historical(**common, **{field: "PRIOR"})])
+
+
+@pytest.mark.parametrize("field", ["invoice_number", "provider"])
+def test_punctuation_only_invoice_keys_do_not_establish_a_duplicate(field):
+    fields = {"invoice_number": "INV-1", "provider": "Clinic A", field: "---"}
+    assert "possible_duplicate" not in codes([doc(**fields)], [historical(**fields)])
+
+
+def test_legitimate_corrected_resubmission_remains_a_review_indicator():
+    fields = {"invoice_number": "INV-1", "provider": "Clinic A"}
+    findings = check_rules(
+        [doc(total_amount=90, **fields)], [historical(total_amount=100, **fields)]
+    )
+    finding = next(f for f in findings if f.code == "possible_duplicate")
+    assert "resubmissions" in finding.explanation
+    assert finding.origin == "rule"
+
+
 def test_invoice_duplicate_requires_same_provider():
     assert "possible_duplicate" not in codes(
         [doc(invoice_number="INV-1", provider="Clinic A")],

@@ -8,6 +8,16 @@ def normalized(value) -> str:
     return re.sub(r"[^\w]", "", str(value or "").casefold())
 
 
+def matching_identifier(left: str | None, right: str | None) -> bool:
+    return bool(normalized(left)) and normalized(left) == normalized(right)
+
+
+def conflicting_identifiers(current: list[Document], previous: list[Document], field: str) -> bool:
+    current_keys = {normalized(getattr(d, field)) for d in current} - {""}
+    previous_keys = {normalized(getattr(d, field)) for d in previous} - {""}
+    return bool(current_keys and previous_keys and current_keys.isdisjoint(previous_keys))
+
+
 def canonical(documents: list[Document]) -> dict:
     # Preserve disagreements in individual documents; this projection is only for history matching.
     fields = (
@@ -103,21 +113,20 @@ def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]
     for previous in history:
         old_docs = [Document.model_validate(d) for d in previous["documents"]]
         old = canonical(old_docs)
+        conflicting_keys = any(
+            conflicting_identifiers(documents, old_docs, field)
+            for field in ("provider", "invoice_number")
+        )
         invoice_match = any(
-            d.invoice_number
-            and o.invoice_number
-            and d.provider
-            and o.provider
-            and normalized(d.invoice_number) == normalized(o.invoice_number)
-            and normalized(d.provider) == normalized(o.provider)
+            matching_identifier(d.invoice_number, o.invoice_number)
+            and matching_identifier(d.provider, o.provider)
             for d in documents
             for o in old_docs
         )
-        duplicate = any(
-            d.participant_id
+        duplicate = not conflicting_keys and any(
+            matching_identifier(d.participant_id, o.participant_id)
             and d.service_date
             and d.total_amount is not None
-            and normalized(d.participant_id) == normalized(o.participant_id)
             and d.service_date == o.service_date
             and d.total_amount == o.total_amount
             and d.currency == o.currency
@@ -129,10 +138,9 @@ def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]
                 (d, o)
                 for d in documents
                 for o in old_docs
-                if d.participant_id
-                and o.participant_id
+                if not conflicting_keys
+                and matching_identifier(d.participant_id, o.participant_id)
                 and d.service_date
-                and normalized(d.participant_id) == normalized(o.participant_id)
                 and d.service_date == o.service_date
                 and len(re.sub(r"\s+", " ", d.raw_text).strip()) >= 80
                 and re.sub(r"\s+", " ", d.raw_text).strip()
@@ -166,7 +174,7 @@ def check_rules(documents: list[Document], history: list[dict]) -> list[Finding]
                 "Possible match with a previous claim",
                 "Participant and service date match with an identical document transcript (ignoring whitespace). Check for legitimate resubmissions or repeated uploads; no billing amount is inferred."
                 if replay_only
-                else "Invoice and provider match, or participant, service date, and amount match. Check for resubmissions or revisions.",
+                else "Invoice and provider match, or participant, service date, amount, and currency match without conflicting known provider or invoice identifiers. Check for legitimate resubmissions or revisions; matching fields do not establish duplicate payment.",
                 evidence,
             )
 
