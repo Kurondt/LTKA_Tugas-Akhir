@@ -145,15 +145,27 @@ The Synthea encounter adapter remains available with `uv run --locked python -m 
 
 The primary evaluation target is anomaly detection on claims and their submission history. Track each of the three anomaly families separately; biomedical question-answering accuracy and OCR transcription quality are supporting measurements.
 
-| Target                                  | Existing validation                                                                                                                                                | Remaining evidence gap                                                                                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Duplicate claims or bills               | Rule tests cover matching identities/dates/amounts, invoice/provider matches, different providers or currencies, missing values, and repeated matches.             | No independent claim-level duplicate benchmark yet measures precision and recall on real resubmissions and unrelated claims.                            |
-| Diagnosis and procedure inconsistencies | A live synthetic extraction + RAG benchmark covers mismatches, consistent claims, and insufficient evidence.                                                       | No independent expert-labeled claim mismatch evaluation yet; biomedical QA labels do not fill this gap.                                                 |
-| Data and submission-pattern anomalies   | Rule tests cover cross-document conflicts, date order, billing arithmetic, and amount outliers. Live CMS-derived cases cover identity, amount, and date mutations. | Original hospital documents and representative historical patterns remain unvalidated. Injected labels describe controlled changes, not verified fraud. |
+| Target                                  | Existing validation                                                                                                                                                     | Remaining evidence gap                                                                                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate claims or bills               | Unified route benchmark with historical matches, corrected resubmissions, unrelated providers, different currencies, and missing duplicate keys; supporting rule tests. | No independent claim-level duplicate benchmark yet measures precision and recall on real resubmissions and unrelated claims.                            |
+| Diagnosis and procedure inconsistencies | Unified route benchmark with fictional policy mismatches, supported procedures, allowed alternatives, and insufficient evidence; supporting extraction + RAG tests.     | No independent expert-labeled claim mismatch evaluation yet; biomedical QA labels do not fill this gap.                                                 |
+| Data and submission-pattern anomalies   | Unified route benchmark with cross-document identity/date conflicts, chronology, billing arithmetic, and history outliers; supporting CMS-derived extraction tests.     | Original hospital documents and representative historical patterns remain unvalidated. Injected labels describe controlled changes, not verified fraud. |
 
 Measure precision, recall, F1, and false positives for each anomaly family. Report extraction failures, unavailable checks, and rejected model evidence separately. An extraction error that blocks a claim is not a successfully detected anomaly. Correctly transcribed text or an answered reference question is not evidence that the claim detector works. See [CONTRIBUTING.md](CONTRIBUTING.md#claim-anomaly-evaluation) for the claim-level evaluation contract.
 
-### Diagnosis and procedure anomaly benchmark
+### Unified claim anomaly benchmark
+
+The versioned `benchmarks/anomalies-v1.json` suite contains 20 authored synthetic scenarios and 24 current documents. Each case includes references, prior structured claims where needed, and separate expected labels for all three anomaly families. One case combines all three; another leaves clinical appropriateness unknown. Labels identify review indicators, including potential legitimate resubmissions, rather than fraudulent intent.
+
+```powershell
+uv run --locked python -m scripts.benchmark_anomalies --live --input-mode both --concurrency 2
+```
+
+This consumes provider quota and calls the production AI worker routes. `reviewed` sends authored structured fields to `/internal/analyze`; `raw` uploads source text to `/internal/extract` before analysis. Both supply prior claims as reviewed structured history. The modes share cases and are reported separately. This benchmark exercises AI-worker processing; it does not exercise Go/PostgreSQL persistence, the browser interface, or image OCR.
+
+Reports distinguish rule, model, and combined findings, with per-family confusion matrices, precision/recall/F1, false positives, strict per-attempt results, extraction matches, errors by phase, priority scores, latency, and observed token usage. A date extraction rejection stays an error. The default output uses a timestamp under `data/benchmarks/`; `--output` selects another new file, and existing reports cannot be overwritten. These are small, authored functional cases with fictional policies, not independent clinical validation. CI tests the benchmark with a simulated provider and never consumes API quota.
+
+### Focused diagnosis and procedure benchmark
 
 Sentinel includes a versioned benchmark for model extraction and reference-grounded diagnosis and procedure review. Its 12 authored synthetic cases cover four mismatches, six consistent claims, and two cases with insufficient evidence. Expected labels are kept separate from model inputs.
 
