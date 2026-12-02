@@ -61,7 +61,9 @@ def main() -> None:
         "LLM_MODEL": "",
         "VISION_ENABLED": "false",
     }
-    flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+    flags = 0
+    if sys.platform == "win32":
+        flags = subprocess.CREATE_NO_WINDOW
     processes: list[subprocess.Popen] = []
     with tempfile.TemporaryDirectory(prefix="sentinel-smoke-") as folder:
         binary = Path(folder) / ("api.exe" if sys.platform == "win32" else "api")
