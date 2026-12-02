@@ -118,15 +118,18 @@ Use an image-capable model and set `VISION_ENABLED=true` for scanned PDFs and im
 
 Select **New claim > Load synthetic example** to populate a claim with generated documents. For an explicit rules-only demonstration without model access, set `DEMO_MODE=true`. AI findings still require a configured model and relevant references.
 
-Sentinel also supports prepared Synthea cases. With Python 3.11+ and uv installed, run:
+Sentinel supports the public [CMS Medicare DE-SynPUF inpatient sample](https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-claims-synthetic-public-use-files/cms-2008-2010-data-entrepreneurs-synthetic-public-use-file-de-synpuf/de10-sample-1). With Python 3.11+ and uv installed, run:
 
 ```powershell
-uv run python -m scripts.prepare_synthea --download --limit 20
+uv run --locked python -m scripts.prepare_cms --download --limit 40
+uv run --locked python -m scripts.verify_dataset
 ```
 
-This prepares 80 cases from the checksum-pinned Synthea sample: baseline, identity mismatch, amount mismatch, and date-order variants. In **New claim**, select **Load Synthea dataset**, choose a case, review its fields, and select **Analyze claim**.
+This downloads a checksum-pinned public archive with 66,773 synthetic inpatient rows from 2008–2010 and prepares 160 cases from 40 distinct beneficiaries: baseline, identity mismatch, amount mismatch, and date-order variants. In **New claim**, select **Load prepared dataset**, choose a case, review its fields, and select **Analyze claim**. `DATASET_PATH` selects the prepared file; the default is `data/cms/cases.json` in Compose.
 
-Synthea documents are generated from synthetic encounter records. Source costs remain in USD, and clinical codes retain their original system. Variant labels describe injected administrative changes, not verified fraud or medical appropriateness.
+Documents are derived fixtures, not original medical records. USD and ICD-9-CM codes, including leading zeros, are preserved. The amount represents `CLM_PMT_AMT` (claim payment), not billed charges; missing names, procedures, and invoice originals are not invented. Labels describe injected administrative changes, not verified fraud or medical appropriateness. CMS documents the data's intended use and limitations in its [user manual](https://www.cms.gov/research-statistics-data-and-systems/downloadable-public-use-files/synpufs/downloads/synpuf_dug.pdf). The importer records source URLs, checksum, provenance, and patient-disjoint development/test partitions. Downloaded data and reports are excluded from Git.
+
+The Synthea encounter adapter remains available with `uv run --locked python -m scripts.prepare_synthea --download --limit 20`. Set `DATASET_PATH` to its `cases.json` to use that source instead.
 
 ## Evaluation
 
@@ -141,6 +144,14 @@ uv run --locked python -m scripts.benchmark_ai --live --repeats 2 --concurrency 
 The command consumes provider quota and writes a report to `data/benchmarks/latest.json`. Reports include extraction field accuracy, retrieval recall@5, detection precision/recall/F1, errors, evidence-validation failures, latency, and provider-reported token usage. Each report records the model, code revision, and benchmark checksum. Optional cost estimates use supplied base token rates and do not represent actual subscription charges.
 
 The cases use fictional policies. Results measure performance on these synthetic fixtures; they do not establish clinical correctness, BPJS claim accuracy, or OCR accuracy. Repeated cases help assess variation but are not independent samples. See [Live AI benchmark](CONTRIBUTING.md#live-ai-benchmark) for configuration and interpretation.
+
+To measure AI extraction and administrative consistency on the CMS-derived test partition, run:
+
+```powershell
+uv run --locked python -m scripts.benchmark_dataset --live --limit 8
+```
+
+Use `--format png`, `--format jpeg`, or `--format pdf` to also measure OCR on generated raster pages with an image-capable model. This enables vision for that benchmark process only. Reports include exact field matches, administrative rule-set accuracy, errors, OCR word error rate where applicable, latency, and tokens. These tests do not measure clinical/RAG accuracy or performance on original hospital scans. Results are saved to `data/benchmarks/cms-latest.json`; choose a separate `--output` file for each format.
 
 ## Architecture
 

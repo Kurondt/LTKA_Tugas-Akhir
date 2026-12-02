@@ -98,6 +98,8 @@ For dataset preparation changes, prepare the fixtures and run:
 
 ```powershell
 uv run python -m scripts.verify_synthea
+uv run python -m scripts.prepare_cms --download --limit 40
+uv run python -m scripts.verify_dataset
 ```
 
 For container changes, validate and build the stack with Docker; CI also runs Hadolint and routed frontend/API HTTP checks. State any checks you could not run instead of reporting them as passed.
@@ -116,6 +118,17 @@ The ignored report at `data/benchmarks/latest.json` records the suite hash, code
 
 Use `--repeats 2` to assess variation; repeated cases are not independent samples. Provide both `--input-usd-per-million` and `--output-usd-per-million` only when a base list-price estimate is useful. Without rates or complete token usage, cost remains null. Estimates exclude subscription charges, cache discounts, and time/region multipliers, and do not represent an OpenCode Go invoice. Reports exclude keys, raw source text, model responses, and provider error bodies.
 
+For extraction, administrative checks, and OCR on public CMS-derived fixtures:
+
+```powershell
+uv run --locked python -m scripts.benchmark_dataset --live --split test --limit 8 --output data/benchmarks/cms-text.json
+uv run --locked python -m scripts.benchmark_dataset --live --split test --limit 4 --format png --output data/benchmarks/cms-png.json
+```
+
+`jpeg` and `pdf` formats also exercise image ingestion and raster PDF OCR. The benchmark enables vision only in its process; the configured model must support images. It calls the same document reader and model extractor used for uploads, then evaluates administrative rules on extracted fields. Expected fields and mutation labels never enter model messages. Keep all variants of a beneficiary within one partition. Partitioning does not make generated documents representative of real scans or provide clinician-reviewed labels.
+
+Reports record dataset/source checksums, source metadata, code revision, model, format, partition, errors, field exact-match rate, exact administrative rule-set accuracy per attempt, OCR word error rate (whitespace normalized only), latency, and observed tokens. Failed cases remain failures; extraction field metrics cover fields attempted before an error, while OCR metrics cover pages successfully transcribed. The benchmark makes no clinical, fraud, or BPJS accuracy claim. CMS payment fields must not be reinterpreted as billed charges, ICD-9-CM must not be relabeled ICD-10, and missing source descriptions must remain missing. Source data is public-use CMS material and is not relicensed as Sentinel code. The downloader rejects changed upstream checksums until the new artifact has been reviewed.
+
 ## GitHub workflows and dependency updates
 
 The issue chooser provides setup, bug, and feature forms. Use synthetic reproductions and follow the security reporting link for vulnerabilities. The pull request template captures behavior changes, compatibility implications, and verification results.
@@ -126,10 +139,13 @@ Workflow actions are pinned to commit SHAs. Validate workflow syntax after editi
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes=
 ```
 
-CI runs actionlint with the available runner tooling. The Security workflow scans the Go API on backend pull requests, pushes to `main`, weekly, and on manual dispatch. Reproduce its scan with:
+CI runs actionlint with the available runner tooling. The Security workflow audits locked Python dependencies (including development tools), npm dependencies, reachable Go vulnerabilities, and all three shipped container images on relevant pull requests, pushes to `main`, weekly, and on manual dispatch. Python/Go audits fail on reported vulnerabilities; npm and Trivy fail on high/critical findings. Container scans include vulnerabilities with available fixes and omit unfixed findings from the blocking gate. Scan results reflect the advisory databases at execution time. Reproduce the source dependency scans with:
 
 ```powershell
 go -C backend run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+npm --prefix frontend audit --audit-level=high
+uv export --locked --all-groups --no-emit-project --no-hashes --output-file tmp/requirements-audit.txt
+uvx --from pip-audit==2.10.1 pip-audit --requirement tmp/requirements-audit.txt --no-deps --disable-pip
 ```
 
 Dependabot proposes weekly updates for GitHub Actions, Python/uv, Go modules, npm, Dockerfiles, and Compose images. Review and test dependency pull requests before merging. Runtime line changes and PostgreSQL major upgrades require coordinated manifest, CI, image, or data-migration changes; they are excluded from automatic image update proposals.
