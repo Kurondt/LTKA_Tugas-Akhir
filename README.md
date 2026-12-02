@@ -11,7 +11,7 @@
 [![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)](backend/go.mod)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 
-[Features](#features) | [Review workflow](#review-workflow) | [How AI review works](#how-ai-review-works) | [Getting started](#getting-started) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
+[Features](#features) | [Review workflow](#review-workflow) | [How AI review works](#how-ai-review-works) | [Getting started](#getting-started) | [Evaluation](#evaluation) | [Contributing](CONTRIBUTING.md) | [Security](SECURITY.md)
 
 </div>
 
@@ -128,14 +128,28 @@ This prepares 80 cases from the checksum-pinned Synthea sample: baseline, identi
 
 Synthea documents are generated from synthetic encounter records. Source costs remain in USD, and clinical codes retain their original system. Variant labels describe injected administrative changes, not verified fraud or medical appropriateness.
 
+## Evaluation
+
+Sentinel includes a versioned benchmark for model extraction and reference-grounded diagnosis and procedure review. Its 12 authored synthetic cases cover four mismatches, six consistent claims, and two cases with insufficient evidence. Expected labels are kept separate from model inputs.
+
+With a model provider configured and `DEMO_MODE=false`, run:
+
+```powershell
+uv run --locked python -m scripts.benchmark_ai --live --repeats 2 --concurrency 2
+```
+
+The command consumes provider quota and writes a report to `data/benchmarks/latest.json`. Reports include extraction field accuracy, retrieval recall@5, detection precision/recall/F1, errors, evidence-validation failures, latency, and provider-reported token usage. Each report records the model, code revision, and benchmark checksum. Optional cost estimates use supplied base token rates and do not represent actual subscription charges.
+
+The cases use fictional policies. Results measure performance on these synthetic fixtures; they do not establish clinical correctness, BPJS claim accuracy, or OCR accuracy. Repeated cases help assess variation but are not independent samples. See [Live AI benchmark](CONTRIBUTING.md#live-ai-benchmark) for configuration and interpretation.
+
 ## Architecture
 
-| Component          | Responsibility                                                                    |
-| ------------------ | --------------------------------------------------------------------------------- |
-| React + TypeScript | Claim editor, review reports, knowledge base, and reference assistant.            |
-| Go + GORM          | Application HTTP API, claim history, reference persistence, and reviewer notes.   |
-| Python + FastAPI   | Model API integration, extraction, OCR, BM25 retrieval, and rule evaluation.      |
-| PostgreSQL         | Claims, extracted text, structured reports, reference chunks, and review records. |
+| Component            | Responsibility                                                                    |
+| -------------------- | --------------------------------------------------------------------------------- |
+| React + TypeScript 7 | Claim editor, review reports, knowledge base, and reference assistant.            |
+| Go + GORM            | Application HTTP API, claim history, reference persistence, and reviewer notes.   |
+| Python + FastAPI     | Model API integration, extraction, OCR, BM25 retrieval, and rule evaluation.      |
+| PostgreSQL           | Claims, extracted text, structured reports, reference chunks, and review records. |
 
 The frontend communicates with the Go API. Go manages persistence and calls the Python AI service for processing. Provider credentials remain on the server. Reports retain findings, reference snapshots, model ID, timestamps, and warnings; original uploaded files are not persisted by the application.
 
