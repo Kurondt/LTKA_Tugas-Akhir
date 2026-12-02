@@ -153,6 +153,30 @@ uv run --locked python -m scripts.benchmark_dataset --live --limit 8
 
 Use `--format png`, `--format jpeg`, or `--format pdf` to also measure OCR on generated raster pages with an image-capable model. This enables vision for that benchmark process only. Reports include exact field matches, administrative rule-set accuracy, errors, OCR word error rate where applicable, latency, and tokens. These tests do not measure clinical/RAG accuracy or performance on original hospital scans. Results are saved to `data/benchmarks/cms-latest.json`; choose a separate `--output` file for each format.
 
+Sentinel also evaluates the reference assistant against external evidence:
+
+| Source                                                                                                                             | Labels and scope                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [PubMedQA PQA-L](https://pubmedqa.github.io/)                                                                                      | 1,000 expert-annotated biomedical questions; the official 500-item test set is preserved. Tests yes/no/maybe answers against abstracts, with conclusions and gold answers excluded from model input. |
+| [CMS National Coverage Determinations](https://www.cms.gov/regulations-and-guidance/guidance/manuals/downloads/ncd103c1_part1.pdf) | Official US Medicare policy snapshot with 12 developer-authored policy-reading questions. These are not independently expert-labeled claims.                                                         |
+| [ClinOCR-Bench](https://github.com/ClinOCR-Bench/ClinOCR-Bench)                                                                    | 328 evaluation images with author-reported human-audited transcripts across six scan-artifact subsets. Documents are synthetic, realistic-looking forms rather than original hospital records.       |
+
+Prepare and run a sample with the configured model:
+
+```powershell
+uv run --locked python -m scripts.prepare_evidence pubmedqa --download
+uv run --locked python -m scripts.benchmark_evidence pubmedqa --live --limit 30
+uv run --locked python -m scripts.prepare_evidence cms --download
+uv run --locked python -m scripts.benchmark_evidence cms --live --limit 12
+uv run --locked python -m scripts.benchmark_clinocr --download --live --limit 12
+```
+
+Evidence evaluation calls the same reference-assistant route and BM25 retrieval as the application. `--mode gold-only` provides a comparison with the source collection restricted to the expected abstract or policy pages. Reports separate answer accuracy, macro F1, retrieval, citations, failures, and latency; citation membership checks do not establish semantic entailment. OCR reports strict word error rates by artifact and lexical numeric-token recall. These public benchmarks do not establish clinical safety or individual claim eligibility. Dataset and code hashes, source versions, and evaluation partitions are retained in reports. See [CONTRIBUTING.md](CONTRIBUTING.md#external-evidence-and-ocr-evaluation) for interpretation.
+
+The CMS preparation command also exports nine source pages to `data/clinical-sources/reference-pages/`. Upload relevant files through **Knowledge base** to use those official policy excerpts in the app. Each file identifies its original PDF page, URL, snapshot, and checksum. This is a US Medicare snapshot, not an automatically updated policy feed or an Indonesian claims policy; historical claims require the policy version effective on their service date.
+
+Extraction verifies explicit English `Service date` and `Registration date` labels containing ISO dates. A missing, conflicting, or altered extracted date raises a reviewable extraction error instead of allowing an apparently clean result. This check does not infer dates from free text or guarantee OCR correctness. CMS extraction reports distinguish populated fields from empty fields and include failed/unattempted fields in accuracy denominators.
+
 ## Architecture
 
 | Component            | Responsibility                                                                    |
