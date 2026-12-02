@@ -79,6 +79,8 @@ Python coverage must remain at least 90%. Frontend thresholds are 85% lines and 
 
 Staticcheck is pinned to v0.8.2. The Go toolchain minimum follows `backend/go.mod` and is also used by CI and the backend image build. Run only this linter with `uv run python -m scripts.quality staticcheck`.
 
+Frontend type checks and builds use the TypeScript 7 compiler from the `@typescript/native` npm alias. The `typescript` alias points to Microsoft's TypeScript 6 compatibility package, which supplies the compiler API required by typed ESLint rules. Keep both aliases until the linting toolchain supports the TypeScript 7 API; `npm ci` must pass without bypassing peer dependency checks.
+
 GitHub Actions checks Python 3.11 and 3.12, Go with PostgreSQL integration tests and the race detector, the combined service smoke check, frontend tests and build, and configuration formatting. Container jobs run Hadolint, Compose validation, image builds, and routed frontend/API HTTP checks. Coverage reports are uploaded as workflow artifacts.
 
 For persistence or service integration changes, configure an isolated PostgreSQL test database:
