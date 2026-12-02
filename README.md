@@ -27,6 +27,8 @@ The project targets three anomaly families:
 
 OCR, reference retrieval, and the reference assistant support these checks. The central output is a claim anomaly report with review priority and reasons. An anomaly is not proof of fraud, and the priority score is not a calibrated fraud probability.
 
+Duplicate matching ignores unusable punctuation-only identifiers. Known, conflicting provider or invoice identifiers across the two claims exclude the weaker amount/transcript match, including when another document omits those identifiers. A shared invoice at the same provider can still identify a corrected resubmission. Different invoices can also represent reissued duplicate bills, so this exclusion trades sensitivity for fewer nominal-amount matches; it does not establish that either claim is valid. Fuzzy matching and workflow-based approval of legitimate resubmissions remain unvalidated.
+
 ## Features
 
 | Feature               | What it provides                                                                                                         |
@@ -164,6 +166,21 @@ uv run --locked python -m scripts.benchmark_anomalies --live --input-mode both -
 This consumes provider quota and calls the production AI worker routes. `reviewed` sends structured fields to `/internal/analyze`; `raw` uploads source text or generated document pages to `/internal/extract` before analysis. Both supply prior claims as reviewed structured history. The modes share cases and are reported separately. Text is the default; raster formats additionally exercise OCR. This benchmark does not exercise Go/PostgreSQL persistence or the browser interface.
 
 Reports distinguish rule, model, and combined findings, with per-family confusion matrices, precision/recall/F1, false positives, strict per-attempt results, extraction matches, errors by phase, priority scores, latency, and observed token usage. A date extraction rejection stays an error. Unknown labels are excluded from binary scoring; an unmodified real record is not assumed anomaly-free. The default output uses a timestamp under `data/benchmarks/`; `--output` selects another new file, and existing reports cannot be overwritten. These are small functional evaluations, not independent clinical validation. CI tests the benchmark with a simulated provider and never consumes API quota.
+
+### Duplicate controls and extraction diagnostics
+
+The separate `benchmarks/duplicate-controls-v1.json` suite contains 16 authored development scenarios: eight historical-match indicators and eight nonmatching controls. It covers different providers/invoices despite equal amounts, missing identifiers, different dates/currencies, normalized identifiers, replayed text, and legitimate resubmissions. Its labels concern review indicators; legitimate resubmissions are not fraud-positive labels. Clinical and data-family labels are unknown and excluded from scoring.
+
+```powershell
+uv run --locked python -m scripts.benchmark_anomalies --live --suite benchmarks/duplicate-controls-v1.json --input-mode raw --concurrency 2
+uv run --locked python -m scripts.benchmark_anomalies --live --suite data/mimic/anomalies.json --split development --input-mode raw --concurrency 2
+```
+
+AI worker errors expose a fixed machine-readable `code` alongside the existing review message. Reports retain that code per endpoint request and aggregate `errors_by_code`: schema rejection, date verification, currency verification, provider HTTP failure, timeout, connection failure, or unreadable response. They do not retain upstream response bodies, rejected field values, or input text. These diagnostics identify future failure categories without treating failed extraction as a detected anomaly.
+
+The first raw duplicate-control run with DeepSeek v4.1 Flash completed 16/16 scenarios: eight expected indicators and eight expected nonmatches, with no duplicate false positives or misses under the authored label contract. Extraction matched 189/192 fields (98.44%); detector agreement therefore does not mean perfect extraction. Detection here comes from historical rules after model extraction; the clinical model supplied no findings. The report records revision `cc2d4fc`; this small development suite is not an independent real-claim accuracy estimate.
+
+The first diagnostic run on the six MIMIC development variants completed 6/6 with 96/96 exact field matches. This single-patient development result did not reproduce the three extraction failures in the earlier test-partition baseline. Their original causes remain unconfirmed because the older report retained HTTP status only. The baseline remains unchanged; this diagnostic run is not a replacement test score or evidence of clinical accuracy.
 
 ### Real hospital records and official policy scenarios
 
