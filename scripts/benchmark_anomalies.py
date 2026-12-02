@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ai_service.config import ROOT, Settings
 from ai_service.main import create_app
 from ai_service.models import Document
+from ai_service.provider import ModelErrorCode
 from scripts.benchmark_ai import Reference
 from scripts.benchmark_dataset import render_document, word_errors
 
@@ -148,10 +149,12 @@ def evaluate(
             app.state.model.last_usage = None
             response = client.post(path, **kwargs)
             usage = app.state.model.last_usage or {}
+            error_code = response.json().get("code") if response.status_code >= 400 else None
             row["calls"].append(
                 {
                     "phase": phase,
                     "http_status": response.status_code,
+                    "error_code": error_code if error_code in set(ModelErrorCode) else None,
                     **{
                         k: v if type(v := usage.get(k)) is int and v >= 0 else None
                         for k in ("prompt_tokens", "completion_tokens")
@@ -300,6 +303,11 @@ def summarize(rows: list[dict]) -> dict:
         "errors_by_phase": {
             phase: sum(r["error_phase"] == phase for r in rows)
             for phase in ("extraction", "analysis", "incomplete_or_unscorable_analysis")
+        },
+        "errors_by_code": {
+            code: sum(c.get("error_code") == code for c in calls)
+            for code in ModelErrorCode
+            if any(c.get("error_code") == code for c in calls)
         },
         "detection": {
             origin: {family: detection(rows, family, origin) for family in FAMILIES}

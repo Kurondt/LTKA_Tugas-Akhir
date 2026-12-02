@@ -192,6 +192,50 @@ def test_provider_error_does_not_disclose_key(monkeypatch):
     assert "test-secret" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("result", "source", "status", "raw_content", "expected_code"),
+    [
+        ({"total_amount": -1}, "Synthetic source", 200, None, "extraction_schema_invalid"),
+        ({}, "Service date: 2028-04-03", 200, None, "extraction_date_unverified"),
+        ({"currency": "USD"}, "Currency: EUR", 200, None, "extraction_currency_unverified"),
+        ({"secret": "test-secret"}, "Synthetic source", 402, None, "model_http_error"),
+        ({}, "Synthetic source", 200, "test-secret invalid JSON", "model_response_invalid"),
+    ],
+)
+def test_extraction_errors_have_safe_machine_readable_reasons(
+    monkeypatch, result, source, status, raw_content, expected_code
+):
+    mock_provider(monkeypatch, result, status=status, raw_content=raw_content)
+    with TestClient(create_app(model_settings())) as test:
+        response = test.post(
+            "/internal/extract", files=[("files", ("synthetic.txt", source.encode()))]
+        )
+    assert response.status_code == 502
+    assert response.json()["code"] == expected_code
+    assert "test-secret" not in response.text and source not in response.text
+
+
+@pytest.mark.parametrize(
+    ("exception_type", "expected_code"),
+    [(httpx.ReadTimeout, "model_timeout"), (httpx.ConnectError, "model_connection_error")],
+)
+def test_transport_failures_have_safe_distinct_reasons(monkeypatch, exception_type, expected_code):
+    original = httpx.AsyncClient
+
+    def handler(request):
+        raise exception_type("test-secret and private document text", request=request)
+
+    monkeypatch.setattr(
+        "ai_service.provider.httpx.AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(handler), **kw),
+    )
+    with TestClient(create_app(model_settings())) as test:
+        response = test.post("/internal/ai/check")
+    assert response.status_code == 502
+    assert response.json()["code"] == expected_code
+    assert "test-secret" not in response.text and "private document" not in response.text
+
+
 @pytest.mark.parametrize("content", ["not JSON", "[]", "null", '"plain text"'])
 def test_provider_rejects_malformed_or_nonobject_json(monkeypatch, content):
     mock_provider(monkeypatch, None, raw_content=content)

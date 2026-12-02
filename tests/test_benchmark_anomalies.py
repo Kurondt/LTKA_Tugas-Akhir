@@ -155,6 +155,9 @@ def test_failed_routes_remain_unscored_and_do_not_leak_errors(monkeypatch, phase
     assert metrics["detection"]["combined"]["data"]["errors_on_labeled"] == 1
     assert metrics["exact_rule_codes_per_attempt"] == 0
     assert "SECRET" not in json.dumps(row)
+    code = "extraction_date_unverified" if phase == "extraction" else "model_error"
+    assert row["calls"][-1]["error_code"] == code
+    assert metrics["errors_by_code"] == {code: 1}
 
 
 def test_false_positives_misses_errors_and_unknowns_have_separate_denominators(monkeypatch):

@@ -1,4 +1,5 @@
 import json
+from enum import StrEnum
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import uuid4
@@ -11,8 +12,21 @@ from ai_service.extraction import validate_currency_evidence, validate_date_evid
 from ai_service.models import Document, Finding
 
 
+class ModelErrorCode(StrEnum):
+    MODEL_ERROR = "model_error"
+    HTTP_ERROR = "model_http_error"
+    TIMEOUT = "model_timeout"
+    CONNECTION_ERROR = "model_connection_error"
+    INVALID_RESPONSE = "model_response_invalid"
+    EXTRACTION_SCHEMA = "extraction_schema_invalid"
+    EXTRACTION_DATE = "extraction_date_unverified"
+    EXTRACTION_CURRENCY = "extraction_currency_unverified"
+
+
 class ModelError(Exception):
-    pass
+    def __init__(self, message: str, *, code: ModelErrorCode = ModelErrorCode.MODEL_ERROR):
+        super().__init__(message)
+        self.code = code
 
 
 class ExtractionEvidenceError(ModelError):
@@ -56,7 +70,8 @@ class ModelClient:
             if response.is_error:
                 # Do not expose upstream bodies, which can contain input or credentials.
                 raise ModelError(
-                    f"Model API returned HTTP {response.status_code}. Check configuration, quota, and JSON/vision support."
+                    f"Model API returned HTTP {response.status_code}. Check configuration, quota, and JSON/vision support.",
+                    code=ModelErrorCode.HTTP_ERROR,
                 )
             envelope = response.json()
             usage = envelope.get("usage")
@@ -74,8 +89,17 @@ class ModelClient:
             if not isinstance(data, dict):
                 raise ValueError("Expected object")
             return data
+        except httpx.TimeoutException as exc:
+            raise ModelError(
+                "The model request timed out. Retry or check provider availability.",
+                code=ModelErrorCode.TIMEOUT,
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ModelError(
+                "Could not connect to the model provider. Check provider availability.",
+                code=ModelErrorCode.CONNECTION_ERROR,
+            ) from exc
         except (
-            httpx.HTTPError,
             ValueError,
             KeyError,
             IndexError,
@@ -83,7 +107,8 @@ class ModelClient:
             AttributeError,
         ) as exc:
             raise ModelError(
-                "Could not read the model response or complete the connection. Retry and check provider configuration."
+                "Could not read the model response. Check provider configuration and JSON support.",
+                code=ModelErrorCode.INVALID_RESPONSE,
             ) from exc
 
     async def extract(self, filename: str, text: str) -> Document:
@@ -102,19 +127,22 @@ class ModelClient:
             document = Document.model_validate(result)
         except ValidationError as exc:
             raise ModelError(
-                "Extracted fields do not match the schema; check the document and model JSON support."
+                "Extracted fields do not match the schema; check the document and model JSON support.",
+                code=ModelErrorCode.EXTRACTION_SCHEMA,
             ) from exc
         try:
             validate_date_evidence(document, text)
         except ValueError as exc:
             raise ExtractionEvidenceError(
-                "Extracted dates could not be verified against explicit source labels. Review the dates or retry extraction before analysis."
+                "Extracted dates could not be verified against explicit source labels. Review the dates or retry extraction before analysis.",
+                code=ModelErrorCode.EXTRACTION_DATE,
             ) from exc
         try:
             validate_currency_evidence(document, text)
         except ValueError as exc:
             raise ExtractionEvidenceError(
-                "Extracted currency could not be verified against an explicit source label. Review the currency or retry extraction before analysis."
+                "Extracted currency could not be verified against an explicit source label. Review the currency or retry extraction before analysis.",
+                code=ModelErrorCode.EXTRACTION_CURRENCY,
             ) from exc
         return document
 

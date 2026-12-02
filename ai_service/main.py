@@ -36,7 +36,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(ModelError)
     async def model_error(request, exc):
         return JSONResponse(
-            status_code=502 if settings.ai_ready else 503, content={"detail": str(exc)}
+            status_code=502 if settings.ai_ready else 503,
+            content={"detail": str(exc), "code": exc.code},
         )
 
     def require_ai():
