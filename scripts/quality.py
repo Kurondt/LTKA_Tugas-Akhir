@@ -45,7 +45,8 @@ def main() -> None:
             run("uv", "run", "--locked", "ruff", "check", ".", *(["--fix"] if args.fix else []))
             run("uv", "run", "--locked", "ruff", "format", *([] if args.fix else ["--check"]), ".")
             if not args.fix:
-                run("uv", "run", "--locked", "mypy")
+                for target_platform in ["linux", "win32"]:
+                    run("uv", "run", "--locked", "mypy", "--platform", target_platform)
                 run(
                     "uv",
                     "run",
