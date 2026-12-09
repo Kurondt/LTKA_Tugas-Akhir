@@ -103,6 +103,7 @@ test("loads synthetic documents, saves analysis, and records a reviewer note thr
   render(<App />);
   await screen.findByText("Start with one claim");
   await user.click(screen.getByRole("button", { name: "+ New claim" }));
+  await user.click(screen.getByText("Demo & benchmark fixtures"));
   await user.click(
     screen.getByRole("button", { name: "Load synthetic example" }),
   );
@@ -169,7 +170,7 @@ test("renders uploaded source text as text without executing markup", async () =
   expect(document.querySelector("script")).toBeNull();
 });
 
-test("indexes a reference and answers a question with a traceable citation", async () => {
+test("indexes a reference document in the knowledge base without exposing a chat UI", async () => {
   let indexed = false;
   vi.stubGlobal(
     "fetch",
@@ -186,32 +187,15 @@ test("indexes a reference and answers a question with a traceable citation", asy
         return reply(
           indexed ? [{ filename: "guide.md", pages: 1, chunks: 1 }] : [],
         );
-      if (url === "/api/chat") {
-        expect(requestJSON(options)).toEqual({
-          question: "What does the synthetic policy require?",
-          claim_id: null,
-        });
-        return reply({
-          answer: "The synthetic policy requires a review.",
-          citations: [
-            { source: "ref1", quote: "Synthetic review is required." },
-          ],
-          references: [
-            {
-              id: "ref1",
-              filename: "guide.md",
-              page: 1,
-              text: "Synthetic review is required.",
-            },
-          ],
-        });
-      }
       throw new Error(`Unexpected URL ${url}`);
     }),
   );
   const user = userEvent.setup();
   render(<App />);
   await screen.findByText("Start with one claim");
+  expect(
+    screen.queryByRole("button", { name: "Reference assistant" }),
+  ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Knowledge base" }));
   await user.upload(
     screen.getByLabelText("Reference documents"),
@@ -221,18 +205,6 @@ test("indexes a reference and answers a question with a traceable citation", asy
   );
   await user.click(screen.getByRole("button", { name: "Index references" }));
   expect(await screen.findByText("guide.md")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Reference assistant" }));
-  await user.type(
-    screen.getByLabelText("Your question"),
-    "What does the synthetic policy require?",
-  );
-  await user.click(screen.getByRole("button", { name: "Search and answer" }));
-  expect(
-    await screen.findByText("The synthetic policy requires a review."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText("guide.md · page 1", { selector: "blockquote strong" }),
-  ).toBeInTheDocument();
 });
 
 test("loads a prepared CMS case into the editor without submitting it or changing its currency", async () => {
@@ -270,6 +242,7 @@ test("loads a prepared CMS case into the editor without submitting it or changin
   render(<App />);
   await screen.findByText("Start with one claim");
   await user.click(screen.getByRole("button", { name: "+ New claim" }));
+  await user.click(screen.getByText("Demo & benchmark fixtures"));
   await user.click(
     screen.getByRole("button", { name: "Load prepared dataset" }),
   );
@@ -290,4 +263,67 @@ test("loads a prepared CMS case into the editor without submitting it or changin
   const value: unknown = JSON.parse(editor.value);
   expect(value).toMatchObject([{ currency: "USD", total_amount: 123.45 }]);
   expect(calls).not.toContain("POST /api/claims");
+});
+
+test("edits structured claim documents without raw JSON and highlights cross-document mismatches", async () => {
+  const multiDocClaim = {
+    ...claim,
+    id: "multi-doc-claim",
+    title: "RS Harapan Bunda",
+    risk_score: 78,
+    priority: "high" as const,
+    documents: [
+      {
+        filename: "claim_form.pdf",
+        document_type: "claim_form" as const,
+        patient_name: "Budi Santoso",
+        total_amount: 18450000,
+        currency: "IDR",
+        item_amounts: [],
+        raw_text: "",
+      },
+      {
+        filename: "receipt.pdf",
+        document_type: "receipt" as const,
+        patient_name: "Budi Santoso",
+        total_amount: 19250000,
+        currency: "IDR",
+        item_amounts: [19250000],
+        raw_text: "",
+      },
+    ],
+  };
+  let saved = false;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string, options?: RequestInit) => {
+      if (url === "/api/health") return reply(health);
+      if (url === "/api/knowledge") return reply([]);
+      if (url === "/api/claims" && options?.method === "POST") {
+        saved = true;
+        return reply(multiDocClaim);
+      }
+      if (url === "/api/claims") return reply(saved ? [multiDocClaim] : []);
+      throw new Error(`Unexpected URL ${url}`);
+    }),
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Start with one claim");
+  await user.click(screen.getByRole("button", { name: "+ New claim" }));
+  await user.type(screen.getByLabelText("Claim title"), "RS Harapan Bunda");
+  await user.click(screen.getByRole("button", { name: "+ Add document" }));
+  await user.type(screen.getByLabelText("Patient name"), "Budi Santoso");
+  await user.type(screen.getByLabelText("Total amount"), "18450000");
+  await user.click(screen.getByRole("button", { name: "+ Add line item" }));
+  await user.type(screen.getByLabelText("Item 1"), "19250000");
+  expect(screen.getByText(/vs total/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Analyze claim" }));
+  const comparison = await screen.findByRole("region", {
+    name: "Cross-document comparison",
+  });
+  expect(
+    within(comparison).getByText("1 field mismatch"),
+  ).toBeInTheDocument();
+  expect(within(comparison).getByText("Mismatch")).toBeInTheDocument();
 });

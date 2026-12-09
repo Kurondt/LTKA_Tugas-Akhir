@@ -25,7 +25,7 @@ The project targets three anomaly families:
 | Diagnosis and procedure inconsistencies | Use RAG to flag mismatches supported by quotations from both claim documents and relevant references. Missing evidence prevents a supported finding; it does not establish consistency.                                                                          |
 | Data or submission-pattern anomalies    | Compare identity, dates, amounts, and currencies across documents; check date order and line item totals; flag amounts above a heuristic threshold relative to comparable history.                                                                               |
 
-OCR, reference retrieval, and the reference assistant support these checks. The central output is a claim anomaly report with review priority and reasons. An anomaly is not proof of fraud, and the priority score is not a calibrated fraud probability.
+OCR and reference retrieval support these checks. The central output is a claim anomaly report with review priority and reasons. An anomaly is not proof of fraud, and the priority score is not a calibrated fraud probability.
 
 Duplicate matching ignores unusable punctuation-only identifiers. Known, conflicting provider or invoice identifiers across the two claims exclude the weaker amount/transcript match, including when another document omits those identifiers. A shared invoice at the same provider can still identify a corrected resubmission. Different invoices can also represent reissued duplicate bills, so this exclusion trades sensitivity for fewer nominal-amount matches; it does not establish that either claim is valid. Fuzzy matching and workflow-based approval of legitimate resubmissions remain unvalidated.
 
@@ -38,7 +38,6 @@ Duplicate matching ignores unusable punctuation-only identifiers. Known, conflic
 | Historical comparison | Duplicate indicators and unusually high amounts compared with claims sharing the same diagnosis, provider, and currency. |
 | AI-assisted review    | Diagnosis and procedure findings grounded in claim documents and uploaded guidelines or policies.                        |
 | Knowledge base        | Reference indexing with filename and page metadata for retrieval and citation review.                                    |
-| Reference assistant   | Questions answered using selected claim documents and indexed references, with supporting quotations.                    |
 | Review history        | Saved claim reports, reference snapshots, model details, warnings, and appended reviewer notes.                          |
 
 ## Review workflow
@@ -48,7 +47,6 @@ Duplicate matching ignores unusable punctuation-only identifiers. Known, conflic
 3. **Extract and check fields.** Select **Extract documents**, then review the structured data. Correct names, dates, diagnosis and procedure fields, amounts, and currency before continuing.
 4. **Analyze the claim.** Select **Analyze claim** to run administrative checks, compare claim history, and request reference-grounded AI findings.
 5. **Inspect the evidence.** Review the priority, findings, warnings, and quoted sources. Save reviewer notes with the report.
-6. **Ask follow-up questions.** Use **Reference assistant** to explore the selected claim and supporting references.
 
 ### Supported documents
 
@@ -83,7 +81,7 @@ flowchart LR
 
 References are split into overlapping chunks and ranked with BM25. Retrieved text retains its filename and page metadata. Model findings must contain verbatim evidence from claim documents and retrieved references; unknown source IDs and unsupported quotations are rejected.
 
-The main analysis mode requires a configured model and relevant references. Provider failures or unverifiable findings return errors rather than saving a rules-only result as completed AI analysis. The reference assistant also checks that cited quotations exist in its supplied sources.
+The main analysis mode requires a configured model and relevant references. Provider failures or unverifiable findings return errors rather than saving a rules-only result as completed AI analysis. Sentinel intentionally excludes conversational chat UI features; AI assistance is scoped strictly to structured extraction, OCR, and evidence-backed anomaly review.
 
 ### Review priorities
 
@@ -234,7 +232,7 @@ Use `--format png`, `--format jpeg`, or `--format pdf` to also measure OCR on ge
 
 ### Supporting evidence-reading and OCR benchmarks
 
-Sentinel also evaluates the reference assistant against external evidence. These tests diagnose supporting components and do not substitute for the three claim-anomaly evaluations above:
+Sentinel also evaluates its internal evidence-reading and BM25 retrieval pipeline against external benchmarks. These tests diagnose supporting components and do not substitute for the three claim-anomaly evaluations above:
 
 | Source                                                                                                                             | Labels and scope                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -252,7 +250,7 @@ uv run --locked python -m scripts.benchmark_evidence cms --live --limit 12
 uv run --locked python -m scripts.benchmark_clinocr --download --live --limit 12
 ```
 
-Evidence evaluation calls the same reference-assistant route and BM25 retrieval as the application. `--mode gold-only` provides a comparison with the source collection restricted to the expected abstract or policy pages. Reports separate answer accuracy, macro F1, retrieval, citations, failures, and latency; citation membership checks do not establish semantic entailment. OCR reports strict word error rates by artifact and lexical numeric-token recall. These public benchmarks do not establish clinical safety or individual claim eligibility. Dataset and code hashes, source versions, and evaluation partitions are retained in reports. See [CONTRIBUTING.md](CONTRIBUTING.md#external-evidence-and-ocr-evaluation) for interpretation.
+Evidence evaluation exercises the internal evidence-reading route and BM25 retrieval pipeline used for RAG grounding. `--mode gold-only` provides a comparison with the source collection restricted to the expected abstract or policy pages. Reports separate answer accuracy, macro F1, retrieval, citations, failures, and latency; citation membership checks do not establish semantic entailment. OCR reports strict word error rates by artifact and lexical numeric-token recall. These public benchmarks do not establish clinical safety or individual claim eligibility. Dataset and code hashes, source versions, and evaluation partitions are retained in reports. See [CONTRIBUTING.md](CONTRIBUTING.md#external-evidence-and-ocr-evaluation) for interpretation.
 
 The CMS preparation command also exports nine source pages to `data/clinical-sources/reference-pages/`. Upload relevant files through **Knowledge base** to use those official policy excerpts in the app. Each file identifies its original PDF page, URL, snapshot, and checksum. This is a US Medicare snapshot, not an automatically updated policy feed or an Indonesian claims policy; historical claims require the policy version effective on their service date.
 
@@ -262,7 +260,7 @@ Extraction verifies explicit English `Service date` and `Registration date` labe
 
 | Component            | Responsibility                                                                    |
 | -------------------- | --------------------------------------------------------------------------------- |
-| React + TypeScript 7 | Claim editor, review reports, knowledge base, and reference assistant.            |
+| React + TypeScript 7 | Claim editor, review reports, and knowledge base.                                 |
 | Go + GORM            | Application HTTP API, claim history, reference persistence, and reviewer notes.   |
 | Python + FastAPI     | Model API integration, extraction, OCR, BM25 retrieval, and rule evaluation.      |
 | PostgreSQL           | Claims, extracted text, structured reports, reference chunks, and review records. |

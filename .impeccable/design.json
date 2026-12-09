@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "Sentinel Review Workspace",
+  "mode": "operate",
+  "direction": {
+    "form": "Guided Hospital Verification Desk",
+    "seed": "seed:dccb60c974ef2c50",
+    "primaryTarget": "frontend/src/App.tsx",
+    "stylesheet": "frontend/src/style.css"
+  },
+  "tokens": {
+    "colors": {
+      "sidebarBg": "#102e3a",
+      "sidebarHover": "#1a3f4e",
+      "sidebarActive": "#214a56",
+      "sidebarBorder": "#1e4452",
+      "sidebarInk": "#e2ecef",
+      "sidebarMuted": "#a6c2cc",
+      "stepBarBg": "#163744",
+      "stepTileBg": "#1e4554",
+      "clinicalTeal": "#097f83",
+      "clinicalTealHover": "#076a6e",
+      "clinicalTealBright": "#6ed3ca",
+      "clinicalTealSoft": "#9eede1",
+      "ground": "#f3f6f8",
+      "surface": "#ffffff",
+      "surfaceTint": "#f6f9fa",
+      "ink": "#182d36",
+      "inkMuted": "#4a636e",
+      "line": "#d3dfe4",
+      "lineStrong": "#b8c8d0",
+      "signalAmber": "#b45309",
+      "signalAmberBright": "#f59e0b",
+      "signalAmberBg": "#fef3c7",
+      "signalAmberInk": "#92400e",
+      "errorBg": "#fef2f2",
+      "errorBorder": "#dc2626",
+      "errorInk": "#991b1b"
+    },
+    "browserSurfaces": {
+      "selectionBackground": "#ccebe8",
+      "selectionColor": "#102e3a",
+      "caretColor": "#097f83",
+      "focusOutline": "2px solid #097f83",
+      "focusOutlineOffset": "2px"
+    },
+    "motion": {
+      "controlTransition": "140ms ease",
+      "reducedMotion": "none"
+    }
+  }
+}

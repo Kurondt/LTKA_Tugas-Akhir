@@ -106,6 +106,7 @@ export const connectionSchema = z.object({
   message: z.string(),
   model: z.string(),
 });
+export type ClaimDocument = z.infer<typeof documentSchema>;
 export type Claim = z.infer<typeof claimSchema>;
 export type ClaimSummary = z.infer<typeof claimSummarySchema>;
 export type Health = z.infer<typeof healthSchema>;
