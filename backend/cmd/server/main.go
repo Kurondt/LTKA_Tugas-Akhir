@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sentinel/backend/internal/api"
 	"sentinel/backend/internal/auth"
+	"sentinel/backend/internal/storage"
 	"strings"
 	"syscall"
 	"time"
@@ -45,6 +46,29 @@ func main() {
 	srv := api.NewServer(db, worker, dataset)
 	srv.AuthEnabled = envBool("AUTH_ENABLED")
 	srv.CookieSecure = envBool("COOKIE_SECURE")
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_DRIVER"))) {
+	case "", "none":
+	case "local":
+		store, err := storage.NewLocalStorage(env("STORAGE_LOCAL_DIR", filepath.Join("..", "data", "uploads")))
+		if err != nil {
+			log.Fatal("Cannot initialize local document storage: ", err)
+		}
+		srv.Storage = store
+	case "obs":
+		store, err := storage.NewOBSStorage(storage.OBSConfig{
+			Endpoint:  os.Getenv("OBS_ENDPOINT"),
+			Bucket:    os.Getenv("OBS_BUCKET"),
+			Region:    os.Getenv("OBS_REGION"),
+			AccessKey: os.Getenv("OBS_ACCESS_KEY"),
+			SecretKey: os.Getenv("OBS_SECRET_KEY"),
+		})
+		if err != nil {
+			log.Fatal("Cannot initialize OBS document storage: ", err)
+		}
+		srv.Storage = store
+	default:
+		log.Fatal("Unsupported STORAGE_DRIVER. Use none, local, or obs.")
+	}
 	if u, p := os.Getenv("BOOTSTRAP_ADMIN_USERNAME"), os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"); u != "" && p != "" {
 		if err := srv.Auth.EnsureUser(context.Background(), u, env("BOOTSTRAP_ADMIN_NAME", "Administrator"), auth.RoleAdmin, p); err != nil {
 			log.Fatal("Cannot bootstrap admin user: ", err)

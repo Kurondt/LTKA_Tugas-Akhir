@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"sentinel/backend/internal/auth"
+	"sentinel/backend/internal/storage"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +27,7 @@ type Server struct {
 	Auth         *auth.Service
 	AuthEnabled  bool
 	CookieSecure bool
+	Storage      storage.Storage
 }
 
 func NewServer(db *gorm.DB, worker *Worker, datasetPath string) *Server {
@@ -50,6 +52,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/claims", s.analyze)
 	mux.HandleFunc("GET /api/claims", s.claims)
 	mux.HandleFunc("GET /api/claims/{id}", s.claim)
+	mux.HandleFunc("GET /api/claims/{id}/files/{file}", s.serveClaimFile)
 	mux.HandleFunc("POST /api/claims/{id}/reviews", s.review)
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("GET /api/datasets/synthea", s.dataset)
@@ -120,6 +123,10 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, knowledge bool) 
 	contentType := r.Header.Get("Content-Type")
 	if !strings.HasPrefix(contentType, "multipart/form-data;") {
 		fail(w, 422, "Upload files as multipart/form-data.")
+		return
+	}
+	if !knowledge && s.Storage != nil && s.DB != nil {
+		s.extractWithStorage(w, r, contentType)
 		return
 	}
 	path := "/internal/extract"
@@ -220,8 +227,15 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "Could not load references.")
 		return
 	}
+	workerClaim := map[string]any{
+		"title":     request.Title,
+		"documents": request.Documents,
+	}
+	if request.UseAI != nil {
+		workerClaim["use_ai"] = *request.UseAI
+	}
 	var report Report
-	if err := s.Worker.JSON(r.Context(), "POST", "/internal/analyze", map[string]any{"claim": request, "history": history, "chunks": chunks}, &report); err != nil {
+	if err := s.Worker.JSON(r.Context(), "POST", "/internal/analyze", map[string]any{"claim": workerClaim, "history": history, "chunks": chunks}, &report); err != nil {
 		workerFailure(w, err)
 		return
 	}
@@ -241,7 +255,20 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if len(lookupKeys) > 0 {
-			return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&lookupKeys).Error
+			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&lookupKeys).Error; err != nil {
+				return err
+			}
+		}
+		if request.UploadID != nil && strings.TrimSpace(*request.UploadID) != "" {
+			uid := strings.TrimSpace(*request.UploadID)
+			if err := tx.Model(&ClaimFile{}).
+				Where("upload_id = ? AND claim_id IS NULL", uid).
+				Update("claim_id", claim.ID).Error; err != nil {
+				return err
+			}
+			if err := tx.Where("claim_id = ?", claim.ID).Order("created_at, id").Find(&claim.Files).Error; err != nil {
+				return err
+			}
 		}
 		return nil
 	}); err != nil {
@@ -396,7 +423,10 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) loadClaim(w http.ResponseWriter, r *http.Request) (Claim, bool) {
 	var claim Claim
-	err := s.DB.WithContext(r.Context()).Preload("Reviews", func(db *gorm.DB) *gorm.DB { return db.Order("id") }).First(&claim, "id = ?", r.PathValue("id")).Error
+	err := s.DB.WithContext(r.Context()).
+		Preload("Reviews", func(db *gorm.DB) *gorm.DB { return db.Order("id") }).
+		Preload("Files", func(db *gorm.DB) *gorm.DB { return db.Order("created_at, id") }).
+		First(&claim, "id = ?", r.PathValue("id")).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		fail(w, 404, "Claim not found.")
 		return claim, false

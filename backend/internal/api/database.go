@@ -32,7 +32,7 @@ func OpenDatabase(dsn string) (*gorm.DB, error) {
 }
 
 func Migrate(db *gorm.DB) error {
-	if err := db.AutoMigrate(&Claim{}, &ClaimLookupKey{}, &ReferenceChunk{}, &Review{}, &auth.User{}, &auth.Session{}); err != nil {
+	if err := db.AutoMigrate(&Claim{}, &ClaimLookupKey{}, &ClaimFile{}, &ReferenceChunk{}, &Review{}, &auth.User{}, &auth.Session{}); err != nil {
 		return err
 	}
 	return applyMigrations(db)

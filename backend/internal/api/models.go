@@ -72,7 +72,19 @@ type Claim struct {
 	CreatedAt time.Time `json:"created_at" gorm:"not null;index"`
 	Title     string    `json:"title" gorm:"not null;size:200"`
 	Report    `gorm:"embedded"`
-	Reviews   []Review `json:"reviews,omitempty" gorm:"foreignKey:ClaimID;constraint:OnDelete:RESTRICT"`
+	Reviews   []Review    `json:"reviews,omitempty" gorm:"foreignKey:ClaimID;constraint:OnDelete:RESTRICT"`
+	Files     []ClaimFile `json:"files,omitempty" gorm:"foreignKey:ClaimID;constraint:OnDelete:CASCADE"`
+}
+type ClaimFile struct {
+	ID          string    `json:"id" gorm:"primaryKey;size:32"`
+	UploadID    string    `json:"upload_id,omitempty" gorm:"not null;size:32;index"`
+	ClaimID     *string   `json:"claim_id,omitempty" gorm:"size:32;index"`
+	Filename    string    `json:"filename" gorm:"not null;size:200"`
+	StorageKey  string    `json:"-" gorm:"not null;size:512"`
+	ContentType string    `json:"content_type" gorm:"not null;size:128"`
+	SizeBytes   int64     `json:"size_bytes" gorm:"not null"`
+	SHA256      string    `json:"sha256" gorm:"not null;size:64"`
+	CreatedAt   time.Time `json:"created_at" gorm:"not null"`
 }
 type Review struct {
 	ID             uint64    `json:"id" gorm:"primaryKey"`
@@ -106,6 +118,7 @@ type ClaimRequest struct {
 	Title     string     `json:"title"`
 	Documents []Document `json:"documents"`
 	UseAI     *bool      `json:"use_ai,omitempty"`
+	UploadID  *string    `json:"upload_id,omitempty"`
 }
 type HistoryEntry struct {
 	ID        string     `json:"id"`
