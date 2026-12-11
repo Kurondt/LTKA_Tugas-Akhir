@@ -11,7 +11,7 @@ Sentinel is an AI-assisted medical claim review platform. Contributions should m
 
 ## Development setup
 
-Install Python 3.11+, uv, Go 1.26.11+, Node.js 24, and PostgreSQL or Docker Compose. Fork the repository and create a branch for one focused change. See [Getting started](README.md#getting-started) for provider configuration and starting the complete stack with Compose.
+Install Python 3.11+, uv, Go 1.26.12+, Node.js 24, and PostgreSQL or Docker Compose. Fork the repository and create a branch for one focused change. See [Getting started](README.md#getting-started) for provider configuration and starting the complete stack with Compose.
 
 From the repository root:
 
