@@ -5,7 +5,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk upgrade --no-cache \
     && addgroup -g 10001 app \
     && adduser -D -u 10001 -G app app \
