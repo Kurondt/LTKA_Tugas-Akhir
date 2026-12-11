@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"sentinel/backend/internal/auth"
@@ -28,6 +29,8 @@ type Server struct {
 	AuthEnabled  bool
 	CookieSecure bool
 	Storage      storage.Storage
+	Logger       *slog.Logger
+	Metrics      *Metrics
 }
 
 func NewServer(db *gorm.DB, worker *Worker, datasetPath string) *Server {
@@ -36,11 +39,14 @@ func NewServer(db *gorm.DB, worker *Worker, datasetPath string) *Server {
 		Worker:      worker,
 		DatasetPath: datasetPath,
 		Auth:        auth.NewService(db),
+		Metrics:     &Metrics{},
 	}
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
+	mux.HandleFunc("GET /api/health/live", s.liveness)
+	mux.HandleFunc("GET /api/metrics", s.metricsHandler)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/auth/me", s.me)
@@ -59,7 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/datasets/synthea/{id}", s.dataset)
 	mux.HandleFunc("GET /api/datasets/prepared", s.dataset)
 	mux.HandleFunc("GET /api/datasets/prepared/{id}", s.dataset)
-	return s.withAuth(mux)
+	return s.withObservability(s.withAuth(mux))
 }
 func send(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")

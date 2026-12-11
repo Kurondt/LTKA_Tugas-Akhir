@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/joho/godotenv"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -44,6 +45,7 @@ func main() {
 	dataset := env("DATASET_PATH", filepath.Join("..", "data", "cms", "cases.json"))
 	worker := api.NewWorkerWithToken(env("AI_SERVICE_URL", "http://127.0.0.1:8001"), os.Getenv("INTERNAL_API_TOKEN"))
 	srv := api.NewServer(db, worker, dataset)
+	srv.Logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	srv.AuthEnabled = envBool("AUTH_ENABLED")
 	srv.CookieSecure = envBool("COOKIE_SECURE")
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE_DRIVER"))) {

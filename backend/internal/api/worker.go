@@ -8,13 +8,17 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
 type Worker struct {
-	BaseURL       string
-	Client        *http.Client
-	InternalToken string
+	BaseURL         string
+	Client          *http.Client
+	InternalToken   string
+	callsTotal      atomic.Int64
+	errorsTotal     atomic.Int64
+	durationMsTotal atomic.Int64
 }
 type WorkerError struct {
 	Status int
@@ -34,8 +38,13 @@ func NewWorkerWithToken(baseURL, internalToken string) *Worker {
 }
 
 func (w *Worker) call(ctx context.Context, method, path, contentType string, body io.Reader, result any) error {
+	start := time.Now()
+	w.callsTotal.Add(1)
+	defer func() { w.durationMsTotal.Add(time.Since(start).Milliseconds()) }()
+
 	request, err := http.NewRequestWithContext(ctx, method, w.BaseURL+path, body)
 	if err != nil {
+		w.errorsTotal.Add(1)
 		return err
 	}
 	if contentType != "" {
@@ -46,11 +55,13 @@ func (w *Worker) call(ctx context.Context, method, path, contentType string, bod
 	}
 	response, err := w.Client.Do(request)
 	if err != nil {
+		w.errorsTotal.Add(1)
 		return &WorkerError{503, "The AI worker is unavailable. Start the Python service and try again."}
 	}
 	defer response.Body.Close()
 	limited := io.LimitReader(response.Body, 64<<20)
 	if response.StatusCode >= 400 {
+		w.errorsTotal.Add(1)
 		var data struct {
 			Detail any `json:"detail"`
 		}
@@ -60,6 +71,7 @@ func (w *Worker) call(ctx context.Context, method, path, contentType string, bod
 		return &WorkerError{response.StatusCode, data.Detail}
 	}
 	if err := json.NewDecoder(limited).Decode(result); err != nil {
+		w.errorsTotal.Add(1)
 		return &WorkerError{502, "The AI worker returned an invalid response."}
 	}
 	return nil
