@@ -1,6 +1,6 @@
 # Project Plan: Sentinel — AI Medical Claim Anomaly Detection on Huawei Cloud
 
-This plan maps the **Persiapan Tugas Akhir · Tahap 1** proposal (*Sistem Deteksi Anomali dan Indikasi Fraud pada Dokumen Klaim Medis Berbasis AI di Huawei Cloud*) against what has already been implemented in this repository.
+This plan maps the **Persiapan Tugas Akhir · Tahap 1** proposal (_Sistem Deteksi Anomali dan Indikasi Fraud pada Dokumen Klaim Medis Berbasis AI di Huawei Cloud_) against what has already been implemented in this repository.
 
 ## Project Context
 
@@ -18,13 +18,13 @@ This plan maps the **Persiapan Tugas Akhir · Tahap 1** proposal (*Sistem Deteks
 
 The repository already provides a working, well-tested local full-stack prototype (**Sentinel**) consisting of a React/TypeScript 7 frontend, a Go/GORM HTTP API, a Python/FastAPI stateless AI worker, PostgreSQL persistence, CI/security workflows, and multiple evaluation harnesses.
 
-| Proposal Requirement                        | Current Status in Repository                                                                                                                                                                                                    | Remaining Gaps                                                                                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Obj 1 — Ekstraksi (OCR & Structured)**    | **Partial (~75%):** Text PDF/TXT/MD parsing ([`documents.py`](ai_service/documents.py)), Vision-LLM OCR for PNG/JPG/scanned PDFs ([`provider.py`](ai_service/provider.py)), date/currency evidence guards ([`extraction.py`](ai_service/extraction.py)), machine-readable error codes. | No Huawei Cloud OCR integration; explicit date/currency evidence guards only recognize English labels (not Indonesian labels such as `Tanggal Layanan` or `Mata Uang`); incomplete cumulative token accounting across OCR + extraction calls; original uploaded files are not persisted. |
-| **Obj 2 — Pencocokan (Cross-Doc & RAG)**    | **Partial (~80%):** Cross-document rules for identity, name, service date, total amount, currency, and line-item totals ([`rules.py`](ai_service/rules.py)); BM25 retrieval + verbatim-quote-validated clinical RAG ([`retrieval.py`](ai_service/retrieval.py), [`provider.py`](ai_service/provider.py)). | Exact normalized matching only (does not distinguish minor name spelling typos from unrelated names); lexical-only BM25 struggles with ICD/Indonesian clinical synonyms; Go loads all claims and all reference chunks into memory on every analysis ([`server.go`](backend/internal/api/server.go)). |
-| **Obj 3 — Deteksi (Duplicates & Patterns)** | **Partial (~75%):** Historical duplicate matching (invoice + provider, participant + date + amount + currency, ≥80-char transcript replay with conflicting-key exclusions), chronological `date_order`, and `amount_outlier` (> 3× median of ≥ 5 peers) in [`rules.py`](ai_service/rules.py). | No workflow distinction for previously approved legitimate resubmissions; no database-side candidate pre-filtering for historical scale; no Indonesian/BPJS-style multi-document synthetic suite covering all three anomaly families end-to-end. |
-| **Obj 4 — Penyajian (Score & Verifier UX)** | **Partial (~65%):** Heuristic 0–100 `risk_score`, priority tiers (`low`/`medium`/`high`), verbatim evidence quotes, `Anomali ≠ Fraud` disclaimers, reviewer notes (`needs_review`/`reviewed`), and Reference assistant ([`App.tsx`](frontend/src/App.tsx)). | Verifiers must edit a raw JSON `<textarea>` to correct extracted fields ([`App.tsx`](frontend/src/App.tsx)); `GET /api/claims` only sorts by `created_at DESC` with no priority sorting, status/category filters, or pagination ([`server.go`](backend/internal/api/server.go)); no original document viewer; no reference delete/management endpoint. |
-| **Huawei Cloud Deployment (LTKA Core)**     | **Not Started (0%):** Local Docker Compose only ([`compose.yaml`](compose.yaml)), bound to `127.0.0.1`, no authentication or audit identity ([`SECURITY.md`](SECURITY.md)), no cloud object storage, no cloud observability. | Full Huawei Cloud architecture and deployment (VPC, ELB, CCE or ECS, SWR, RDS for PostgreSQL, OBS, Huawei Cloud OCR / ModelArts, Cloud Eye / LTS), Infrastructure as Code, HTTPS + verifier authentication, and cloud load/reliability testing. |
+| Proposal Requirement                        | Current Status in Repository                                                                                                                                                                                                                                                                              | Remaining Gaps                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Obj 1 — Ekstraksi (OCR & Structured)**    | **Partial (~75%):** Text PDF/TXT/MD parsing ([`documents.py`](ai_service/documents.py)), Vision-LLM OCR for PNG/JPG/scanned PDFs ([`provider.py`](ai_service/provider.py)), date/currency evidence guards ([`extraction.py`](ai_service/extraction.py)), machine-readable error codes.                    | No Huawei Cloud OCR integration; explicit date/currency evidence guards only recognize English labels (not Indonesian labels such as `Tanggal Layanan` or `Mata Uang`); incomplete cumulative token accounting across OCR + extraction calls; original uploaded files are not persisted.                                                               |
+| **Obj 2 — Pencocokan (Cross-Doc & RAG)**    | **Partial (~80%):** Cross-document rules for identity, name, service date, total amount, currency, and line-item totals ([`rules.py`](ai_service/rules.py)); BM25 retrieval + verbatim-quote-validated clinical RAG ([`retrieval.py`](ai_service/retrieval.py), [`provider.py`](ai_service/provider.py)). | Exact normalized matching only (does not distinguish minor name spelling typos from unrelated names); lexical-only BM25 struggles with ICD/Indonesian clinical synonyms; Go loads all claims and all reference chunks into memory on every analysis ([`server.go`](backend/internal/api/server.go)).                                                   |
+| **Obj 3 — Deteksi (Duplicates & Patterns)** | **Partial (~75%):** Historical duplicate matching (invoice + provider, participant + date + amount + currency, ≥80-char transcript replay with conflicting-key exclusions), chronological `date_order`, and `amount_outlier` (> 3× median of ≥ 5 peers) in [`rules.py`](ai_service/rules.py).             | No workflow distinction for previously approved legitimate resubmissions; no database-side candidate pre-filtering for historical scale; no Indonesian/BPJS-style multi-document synthetic suite covering all three anomaly families end-to-end.                                                                                                       |
+| **Obj 4 — Penyajian (Score & Verifier UX)** | **Partial (~65%):** Heuristic 0–100 `risk_score`, priority tiers (`low`/`medium`/`high`), verbatim evidence quotes, `Anomali ≠ Fraud` disclaimers, reviewer notes (`needs_review`/`reviewed`), and Reference assistant ([`App.tsx`](frontend/src/App.tsx)).                                               | Verifiers must edit a raw JSON `<textarea>` to correct extracted fields ([`App.tsx`](frontend/src/App.tsx)); `GET /api/claims` only sorts by `created_at DESC` with no priority sorting, status/category filters, or pagination ([`server.go`](backend/internal/api/server.go)); no original document viewer; no reference delete/management endpoint. |
+| **Huawei Cloud Deployment (LTKA Core)**     | **Not Started (0%):** Local Docker Compose only ([`compose.yaml`](compose.yaml)), bound to `127.0.0.1`, no authentication or audit identity ([`SECURITY.md`](SECURITY.md)), no cloud object storage, no cloud observability.                                                                              | Full Huawei Cloud architecture and deployment (VPC, ELB, CCE or ECS, SWR, RDS for PostgreSQL, OBS, Huawei Cloud OCR / ModelArts, Cloud Eye / LTS), Infrastructure as Code, HTTPS + verifier authentication, and cloud load/reliability testing.                                                                                                        |
 
 ---
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ### Phase 1 — Verifier Workflow, Prioritization & UX Hardening
 
-*Goal: Close the product and usability gaps for Slide 2 (Alur Verifikasi) and Objective 4 (Penyajian & Prioritas Pemeriksaan).*
+_Goal: Close the product and usability gaps for Slide 2 (Alur Verifikasi) and Objective 4 (Penyajian & Prioritas Pemeriksaan)._
 
 1. **Prioritized Triage Queue (Backend + Frontend)**
    - Extend `GET /api/claims` in [`backend/internal/api/server.go`](backend/internal/api/server.go) to support sorting (`priority_desc`, `score_desc`, `created_desc`), filtering (`priority`, `review_status`, `search`), and pagination (`limit`, `offset`).
@@ -70,7 +70,7 @@ flowchart LR
 
 ### Phase 2 — Detection Quality, Scalability & Indonesian Claim Support
 
-*Goal: Strengthen Objectives 1, 2, and 3 and remove scaling bottlenecks before cloud deployment.*
+_Goal: Strengthen Objectives 1, 2, and 3 and remove scaling bottlenecks before cloud deployment._
 
 1. **Database-Side Candidate Filtering & Retrieval Scaling**
    - Refactor [`backend/internal/api/server.go`](backend/internal/api/server.go) and [`backend/internal/api/models.go`](backend/internal/api/models.go) to index key lookup fields (`participant_id`, `invoice_number`, `provider`, `diagnosis`) in PostgreSQL so Go sends only candidate historical claims to `/internal/analyze`, instead of serializing the entire `claims` table per request.
@@ -88,7 +88,7 @@ flowchart LR
 
 ### Phase 3 — Security, Verifier Auth & Cloud Object Storage (OBS)
 
-*Goal: Address the production security boundaries documented in [`SECURITY.md`](SECURITY.md).*
+_Goal: Address the production security boundaries documented in [`SECURITY.md`](SECURITY.md)._
 
 1. **Verifier Authentication & Audit Trail**
    - Add verifier authentication (JWT/session cookies or OIDC gateway integration) in the Go API to protect all `/api/*` endpoints except `/api/health`.
@@ -103,7 +103,7 @@ flowchart LR
 
 ### Phase 4 — Huawei Cloud Deployment, IaC & Observability (LTKA Cloud Deliverable)
 
-*Goal: Deploy Sentinel live on Huawei Cloud with reproducible infrastructure and cloud-native monitoring.*
+_Goal: Deploy Sentinel live on Huawei Cloud with reproducible infrastructure and cloud-native monitoring._
 
 1. **Container Registry & Delivery Pipeline**
    - Build and publish `frontend`, `backend`, and `ai_service` container images to **Huawei Cloud SWR** via a GitHub Actions release/deploy workflow.
@@ -120,7 +120,7 @@ flowchart LR
 
 ### Phase 5 — End-to-End Evaluation, Load Testing & Tugas Akhir Deliverables
 
-*Goal: Produce rigorous empirical evidence and final LTKA deliverables.*
+_Goal: Produce rigorous empirical evidence and final LTKA deliverables._
 
 1. **End-to-End Anomaly & OCR Evaluation**
    - Build an Indonesian synthetic multi-document claim evaluation suite (Formulir, Kuitansi, Resume Medis rendered as scanned PNG/PDF + Indonesian clinical/policy excerpts) covering all three anomaly families and negative controls.
@@ -140,11 +140,11 @@ flowchart LR
 
 ## 4. Suggested Task Division (3 Members)
 
-| Track                           | Primary Ownership                                                                                                      | Target Phases                  |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| **Cloud, Security & Backend**   | Go API, PostgreSQL indexing, Auth & audit trail, OBS storage, Huawei Cloud VPC/RDS/CCE-or-ECS/ELB/SWR/LTS/Cloud Eye    | Phases 1 (API), 2 (DB), 3, 4   |
-| **AI, OCR & Evaluation**        | Huawei Cloud OCR adapter, bilingual extraction guards, fuzzy rules, retrieval improvements, live benchmarks & metrics  | Phases 2 (AI/OCR), 5 (Eval)    |
-| **Frontend, UX & Integration**  | Structured field editor, prioritized triage queue, document preview, knowledge base UI, auth UI, demo & report visuals | Phases 1 (UI), 3 (Auth UI), 5  |
+| Track                          | Primary Ownership                                                                                                      | Target Phases                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| **Cloud, Security & Backend**  | Go API, PostgreSQL indexing, Auth & audit trail, OBS storage, Huawei Cloud VPC/RDS/CCE-or-ECS/ELB/SWR/LTS/Cloud Eye    | Phases 1 (API), 2 (DB), 3, 4  |
+| **AI, OCR & Evaluation**       | Huawei Cloud OCR adapter, bilingual extraction guards, fuzzy rules, retrieval improvements, live benchmarks & metrics  | Phases 2 (AI/OCR), 5 (Eval)   |
+| **Frontend, UX & Integration** | Structured field editor, prioritized triage queue, document preview, knowledge base UI, auth UI, demo & report visuals | Phases 1 (UI), 3 (Auth UI), 5 |
 
 ---
 

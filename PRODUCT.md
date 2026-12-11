@@ -8,12 +8,12 @@ web
 
 ## Users
 
-- **Medical Claim Verifiers (Primary):** Human reviewers (*verifikator klaim medis*) inspecting multi-document medical claim submissions (claim forms, receipts/itemized bills, and medical summaries) to verify completeness, cross-document consistency, historical duplicates, and diagnosis–procedure alignment, then recording a review outcome and audit note.
+- **Medical Claim Verifiers (Primary):** Human reviewers (_verifikator klaim medis_) inspecting multi-document medical claim submissions (claim forms, receipts/itemized bills, and medical summaries) to verify completeness, cross-document consistency, historical duplicates, and diagnosis–procedure alignment, then recording a review outcome and audit note.
 - **Knowledge Base Administrators:** Designated admins who upload, maintain, and retire approved clinical guidelines and claim policies used to ground reference retrieval and AI-assisted clinical checks.
 
 ## Product Purpose
 
-Sentinel is an AI-assisted medical claim anomaly detection and verification support system (developed for the LTKA *Tugas Akhir* targeting Huawei Cloud). It turns multi-document claim uploads (PDFs, text, and scanned images) into structured claim data, compares fields across documents and submission history, flags review indicators across three anomaly families, and surfaces a heuristic review priority with verbatim supporting evidence so verifiers can prioritize examination efficiently.
+Sentinel is an AI-assisted medical claim anomaly detection and verification support system (developed for the LTKA _Tugas Akhir_ targeting Huawei Cloud). It turns multi-document claim uploads (PDFs, text, and scanned images) into structured claim data, compares fields across documents and submission history, flags review indicators across three anomaly families, and surfaces a heuristic review priority with verbatim supporting evidence so verifiers can prioritize examination efficiently.
 
 Success means verifiers can triage high-priority claims first, inspect and correct extracted fields without friction, verify every flagged indicator directly against quoted source text and retrieved guidelines, and record traceable human decisions.
 
@@ -26,7 +26,7 @@ Sentinel separates deterministic administrative/historical verification from ref
 
 ## Operating Context
 
-- **Multi-document claim workflow:** Each claim bundles 1–10 documents (typically `claim_form` / *formulir dan identitas*, `receipt` / *kuitansi dan rincian biaya*, and `medical_summary` / *resume medis*) in PDF, TXT, MD, PNG, or JPG format (up to 10 MB and 20 PDF pages per file, 55,000 characters extracted text).
+- **Multi-document claim workflow:** Each claim bundles 1–10 documents (typically `claim_form` / _formulir dan identitas_, `receipt` / _kuitansi dan rincian biaya_, and `medical_summary` / _resume medis_) in PDF, TXT, MD, PNG, or JPG format (up to 10 MB and 20 PDF pages per file, 55,000 characters extracted text).
 - **End-to-end verification stages:** Document ingestion & OCR extraction → human review/correction of structured fields → automated cross-document, historical, and RAG clinical checks → prioritized triage & evidence inspection → human decision (`needs_review` / `reviewed`) and audit note.
 - **Three target anomaly families:**
   1. Duplicate claims or bills (matching invoice/provider, participant/date/amount/currency, or substantial document replay against submission history).
