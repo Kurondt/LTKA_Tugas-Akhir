@@ -73,6 +73,8 @@ func TestPostgresStagedUploadBindPreviewAndFailureCleanup(t *testing.T) {
 	handler := srv.Handler()
 
 	// 1. Worker failure during /api/extract must clean up staged DB metadata & objects.
+	var beforeCount int64
+	db.Model(&ClaimFile{}).Count(&beforeCount)
 	failExtract = true
 	ct, body := buildMultipartUpload(t, map[string][]byte{"receipt.pdf": []byte("%PDF-1.4 synthetic")})
 	req := httptest.NewRequest("POST", "/api/extract", body)
@@ -82,10 +84,10 @@ func TestPostgresStagedUploadBindPreviewAndFailureCleanup(t *testing.T) {
 	if rec.Code != 502 {
 		t.Fatalf("expected 502 on worker extract failure, got %d %s", rec.Code, rec.Body.String())
 	}
-	var count int64
-	db.Model(&ClaimFile{}).Count(&count)
-	if count != 0 {
-		t.Fatalf("expected 0 staged ClaimFile rows after worker failure, got %d", count)
+	var afterCount int64
+	db.Model(&ClaimFile{}).Count(&afterCount)
+	if afterCount != beforeCount {
+		t.Fatalf("expected staged ClaimFile rows to stay %d after worker failure, got %d", beforeCount, afterCount)
 	}
 
 	// 2. Successful /api/extract stages file and returns upload_id + files metadata.

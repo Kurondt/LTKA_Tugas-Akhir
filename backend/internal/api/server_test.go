@@ -270,6 +270,10 @@ func TestClaimsQueryValidationBeforeDB(t *testing.T) {
 
 func TestPostgresTriageQueueResubmissionAndKnowledgeDelete(t *testing.T) {
 	db := testDB(t)
+	// Isolate test rows inside the rolled-back transaction so pre-existing dev rows never affect counts.
+	if err := db.Exec("DELETE FROM reviews; DELETE FROM claim_files; DELETE FROM claim_lookup_keys; DELETE FROM claims; DELETE FROM reference_chunks;").Error; err != nil {
+		t.Fatal(err)
+	}
 	scores := map[string]struct {
 		score    int
 		priority string

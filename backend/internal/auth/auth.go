@@ -240,3 +240,14 @@ func (s *Service) RevokeToken(ctx context.Context, rawToken string) error {
 		Where("token_hash = ? AND revoked_at IS NULL", HashToken(rawToken)).
 		Update("revoked_at", &now).Error
 }
+
+func (s *Service) PurgeExpiredSessions(ctx context.Context, now time.Time) (int64, error) {
+	if s == nil || s.db == nil {
+		return 0, nil
+	}
+	revokedCutoff := now.UTC().Add(-24 * time.Hour)
+	res := s.db.WithContext(ctx).
+		Where("expires_at <= ? OR (revoked_at IS NOT NULL AND revoked_at <= ?)", now.UTC(), revokedCutoff).
+		Delete(&Session{})
+	return res.RowsAffected, res.Error
+}

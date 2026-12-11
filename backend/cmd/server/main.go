@@ -82,11 +82,15 @@ func main() {
 		}
 	}
 	handler := srv.Handler()
+	maintCtx, stopMaint := context.WithCancel(context.Background())
+	defer stopMaint()
+	srv.StartMaintenance(maintCtx, api.DefaultMaintenanceInterval, api.DefaultStagedUploadTTL)
 	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 6 * time.Minute, IdleTimeout: 60 * time.Second}
 	stopped := make(chan os.Signal, 1)
 	signal.Notify(stopped, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-stopped
+		stopMaint()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = server.Shutdown(ctx)
