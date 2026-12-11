@@ -198,13 +198,13 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		fail(w, 422, "Provide a title of 1-200 characters and 1-10 documents.")
 		return
 	}
-	history := []HistoryEntry{}
-	chunks := []ReferenceChunk{}
-	if err := s.DB.WithContext(r.Context()).Model(&Claim{}).Select("id,title,documents").Order("created_at,id").Find(&history).Error; err != nil {
+	history, err := loadCandidateHistory(r.Context(), s.DB, request.Documents)
+	if err != nil {
 		fail(w, 500, "Could not load claim history.")
 		return
 	}
-	if err := s.DB.WithContext(r.Context()).Order("id").Find(&chunks).Error; err != nil {
+	chunks, err := loadCandidateChunks(r.Context(), s.DB, buildClaimReferenceQuery(request.Documents))
+	if err != nil {
 		fail(w, 500, "Could not load references.")
 		return
 	}
@@ -223,7 +223,16 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claim := Claim{ID: hex.EncodeToString(identifier), CreatedAt: time.Now().UTC(), Title: request.Title, Report: report}
-	if err := s.DB.WithContext(r.Context()).Create(&claim).Error; err != nil {
+	lookupKeys := extractLookupKeys(claim.ID, claim.Documents)
+	if err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&claim).Error; err != nil {
+			return err
+		}
+		if len(lookupKeys) > 0 {
+			return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&lookupKeys).Error
+		}
+		return nil
+	}); err != nil {
 		fail(w, 500, "Could not save the analyzed claim.")
 		return
 	}
@@ -449,7 +458,6 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	docs := []Document{}
-	chunks := []ReferenceChunk{}
 	if input.ClaimID != nil && *input.ClaimID != "" {
 		r.SetPathValue("id", *input.ClaimID)
 		claim, ok := s.loadClaim(w, r)
@@ -458,7 +466,8 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		}
 		docs = claim.Documents
 	}
-	if err := s.DB.WithContext(r.Context()).Order("id").Find(&chunks).Error; err != nil {
+	chunks, err := loadCandidateChunks(r.Context(), s.DB, input.Question)
+	if err != nil {
 		fail(w, 500, "Could not load references.")
 		return
 	}
