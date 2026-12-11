@@ -24,6 +24,15 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run python -m scripts.quality python
+      - name: Prepare PDF medical report fixtures
+        if: matrix.python == '3.12'
+        run: uv run python -m scripts.prepare_pdf_cases
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.python == '3.12'
+        with:
+          name: pdf-medical-report-fixtures
+          path: data/pdf-medical-reports/v1/
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-coverage-${{ matrix.python }}

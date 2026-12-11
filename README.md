@@ -153,6 +153,29 @@ The primary evaluation target is anomaly detection on claims and their submissio
 
 Measure precision, recall, F1, and false positives for each anomaly family. Report extraction failures, unavailable checks, and rejected model evidence separately. An extraction error that blocks a claim is not a successfully detected anomaly. Correctly transcribed text or an answered reference question is not evidence that the claim detector works. See [CONTRIBUTING.md](CONTRIBUTING.md#claim-anomaly-evaluation) for the claim-level evaluation contract.
 
+### PDF medical report evaluation
+
+Prepare medical reports, historical reports, and reference policies as actual PDF files:
+
+```powershell
+uv run --locked python -m scripts.prepare_pdf_cases
+uv run --locked python -m scripts.benchmark_pdf --live --variant both --concurrency 2
+```
+
+The prepared dataset is under `data/pdf-medical-reports/v1/`. `text/reports/` contains searchable PDFs; `scan/reports/` contains image-only PDFs without a hidden text layer. Each variant also has a `references/` directory. The 88 PDFs cover 20 authored scenarios: 24 current reports, 16 historical reports, and four references per variant. `manifest.json` maps cases to files, SHA-256 checksums, expected fields, transcripts, and labels. Generated data stays outside Git and is reproducible from the versioned source suite. Existing datasets and evaluation reports are never overwritten; use `--output` to prepare a new directory or report.
+
+| Anomaly family                              | Positive scenarios per PDF variant | Negative controls | Unknown labels |
+| ------------------------------------------- | ---------------------------------- | ----------------- | -------------- |
+| Duplicate claims or bills                   | 3                                  | 17                | 0              |
+| Diagnosis/procedure reference conflicts     | 3                                  | 16                | 1              |
+| Data inconsistencies or submission patterns | 7                                  | 13                | 0              |
+
+The benchmark uploads PDF bytes to the production AI-worker routes. References pass through `/internal/knowledge/prepare`; current and historical reports pass through `/internal/extract`; only the resulting model-extracted fields and indexed reference chunks enter `/internal/analyze`. Gold fields, transcripts, and labels are used only for scoring. Historical fields are extracted again, rather than supplied as reviewed JSON. Text and scan results stay separate. Extraction and history failures block analysis and remain in strict per-attempt denominators. OCR quality covers observed report transcripts; token usage retains only the last inference per endpoint and is not total OCR cost.
+
+Vision is enabled only for the benchmark's scan process; the configured model must support image inputs. For scan uploads in the application, set `VISION_ENABLED=true` and restart the AI worker. The existing text/JSON benchmark remains available for component comparisons. The PDF benchmark covers ingestion, OCR, extraction, reference indexing, retrieval, and all three anomaly families through the AI worker; it does not exercise browser or Go/PostgreSQL persistence.
+
+These are explicitly synthetic medical-report layouts using fictional conditions and reference policies from `benchmarks/anomalies-v1.json`. They are functional evaluation fixtures, not original hospital records, expert clinical labels, or verified fraud. Clean raster PDFs do not represent the full range of hospital scan quality. CI tests all 20 scenarios in both variants with a simulated provider and publishes the `pdf-medical-report-fixtures` artifact without consuming model API quota.
+
 ### Unified claim anomaly benchmark
 
 The versioned `benchmarks/anomalies-v1.json` suite contains 20 authored synthetic scenarios and 24 current documents. Each case includes references, prior structured claims where needed, and separate expected labels for all three anomaly families. One case combines all three; another leaves clinical appropriateness unknown. Labels identify review indicators, including potential legitimate resubmissions, rather than fraudulent intent.
