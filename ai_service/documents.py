@@ -2,6 +2,7 @@ import base64
 import io
 import re
 from pathlib import Path
+from threading import Lock
 
 from pypdf import PdfReader
 
@@ -10,10 +11,36 @@ from ai_service.provider import ModelClient, ModelError
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_PAGES = 20
+_PDFIUM_LOCK = Lock()
 
 
 def image_url(content: bytes, mime="image/png") -> str:
     return f"data:{mime};base64," + base64.b64encode(content).decode()
+
+
+def _render_pdf_page(content: bytes, index: int) -> bytes:
+    import pypdfium2 as pdfium
+
+    # PDFium forbids concurrent calls even when documents differ. Release before model I/O.
+    with _PDFIUM_LOCK:
+        try:
+            pdf = pdfium.PdfDocument(content)
+            try:
+                page = pdf[index]
+                try:
+                    bitmap = page.render(scale=1.5)
+                    try:
+                        out = io.BytesIO()
+                        bitmap.to_pil().save(out, format="PNG")
+                        return out.getvalue()
+                    finally:
+                        bitmap.close()
+                finally:
+                    page.close()
+            finally:
+                pdf.close()
+        except pdfium.PdfiumError as exc:
+            raise ValueError("The PDF page could not be rendered for OCR.") from exc
 
 
 async def read_pages(filename: str, content: bytes, model: ModelClient) -> list[str]:
@@ -42,23 +69,9 @@ async def read_pages(filename: str, content: bytes, model: ModelClient) -> list[
                 raise ModelError(
                     "Some pages have no extractable text. Enable vision for OCR or upload an OCR-processed file."
                 )
-            import pypdfium2 as pdfium
-
-            pdf = pdfium.PdfDocument(content)
-            try:
-                for i, text in enumerate(pages):
-                    if len(re.sub(r"\s", "", text)) < 20:
-                        page = pdf[i]
-                        bitmap = page.render(scale=1.5)
-                        try:
-                            out = io.BytesIO()
-                            bitmap.to_pil().save(out, format="PNG")
-                            pages[i] = await model.ocr(image_url(out.getvalue()))
-                        finally:
-                            bitmap.close()
-                            page.close()
-            finally:
-                pdf.close()
+            for i, text in enumerate(pages):
+                if len(re.sub(r"\s", "", text)) < 20:
+                    pages[i] = await model.ocr(image_url(_render_pdf_page(content, i)))
     elif ext in {".png", ".jpg", ".jpeg"}:
         from PIL import Image, UnidentifiedImageError
 

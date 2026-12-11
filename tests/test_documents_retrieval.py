@@ -47,6 +47,20 @@ def test_scanned_pdf_requires_vision():
         asyncio.run(read_pages("scan.pdf", pdf_bytes(), ModelClient(Settings(_env_file=None))))
 
 
+def test_pdf_render_failure_has_a_reviewable_error_without_native_details(monkeypatch):
+    import pypdfium2 as pdfium
+
+    def broken_pdf(*args):
+        raise pdfium.PdfiumError("Private native renderer detail")
+
+    monkeypatch.setattr(pdfium, "PdfDocument", broken_pdf)
+    model = ModelClient(Settings(_env_file=None, vision_enabled=True))
+    with pytest.raises(ValueError) as error:
+        asyncio.run(read_pages("scan.pdf", pdf_bytes(), model))
+    assert "could not be rendered" in str(error.value)
+    assert "Private" not in str(error.value)
+
+
 def test_scan_and_image_ocr_render_valid_data_urls(monkeypatch):
     model = ModelClient(Settings(_env_file=None, vision_enabled=True))
     calls = []
