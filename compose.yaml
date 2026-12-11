@@ -26,6 +26,7 @@ services:
       LLM_TIMEOUT: ${LLM_TIMEOUT:-90}
       VISION_ENABLED: ${VISION_ENABLED:-false}
       DEMO_MODE: ${DEMO_MODE:-false}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
   api:
     build:
       context: ./backend
@@ -34,8 +35,25 @@ services:
       AI_SERVICE_URL: http://ai:8001
       HTTP_ADDR: :8080
       DATASET_PATH: ${DATASET_PATH:-/data/cms/cases.json}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Administrator}
+      BOOTSTRAP_VERIFIER_USERNAME: ${BOOTSTRAP_VERIFIER_USERNAME:-}
+      BOOTSTRAP_VERIFIER_PASSWORD: ${BOOTSTRAP_VERIFIER_PASSWORD:-}
+      BOOTSTRAP_VERIFIER_NAME: ${BOOTSTRAP_VERIFIER_NAME:-Verifier}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-none}
+      STORAGE_LOCAL_DIR: /var/lib/sentinel/uploads
+      OBS_ENDPOINT: ${OBS_ENDPOINT:-}
+      OBS_BUCKET: ${OBS_BUCKET:-}
+      OBS_REGION: ${OBS_REGION:-}
+      OBS_ACCESS_KEY: ${OBS_ACCESS_KEY:-}
+      OBS_SECRET_KEY: ${OBS_SECRET_KEY:-}
     volumes:
       - ./data:/data:ro
+      - uploads_data:/var/lib/sentinel/uploads
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -52,3 +70,4 @@ services:
       - api
 volumes:
   postgres_data:
+  uploads_data:
