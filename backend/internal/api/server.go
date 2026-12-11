@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,6 +34,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/extract", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, false) })
 	mux.HandleFunc("POST /api/knowledge", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, true) })
 	mux.HandleFunc("GET /api/knowledge", s.knowledge)
+	mux.HandleFunc("DELETE /api/knowledge/{filename}", s.deleteKnowledge)
 	mux.HandleFunc("POST /api/claims", s.analyze)
 	mux.HandleFunc("GET /api/claims", s.claims)
 	mux.HandleFunc("GET /api/claims/{id}", s.claim)
@@ -157,6 +159,35 @@ func (s *Server) knowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	send(w, 200, result)
 }
+func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
+	filename := strings.TrimSpace(r.PathValue("filename"))
+	if filename == "" || utf8.RuneCountInString(filename) > 200 {
+		fail(w, 422, "Provide a valid reference filename.")
+		return
+	}
+	var deleted int64
+	var total int64
+	err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		res := tx.Where("filename = ?", filename).Delete(&ReferenceChunk{})
+		if res.Error != nil {
+			return res.Error
+		}
+		deleted = res.RowsAffected
+		if deleted == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return tx.Model(&ReferenceChunk{}).Count(&total).Error
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		fail(w, 404, "Reference not found.")
+		return
+	}
+	if err != nil {
+		fail(w, 500, "Could not delete the reference.")
+		return
+	}
+	send(w, 200, map[string]any{"filename": filename, "deleted_chunks": deleted, "total_chunks": total})
+}
 func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 	var request ClaimRequest
 	if !readJSON(w, r, &request) {
@@ -198,21 +229,146 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 	}
 	send(w, 201, claim)
 }
+func escapeLike(value string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(value)
+}
+
 func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
-	type Summary struct {
-		ID        string    `json:"id"`
-		CreatedAt time.Time `json:"created_at"`
-		Title     string    `json:"title"`
-		RiskScore int       `json:"risk_score"`
-		Priority  string    `json:"priority"`
-		AIStatus  string    `json:"ai_status"`
-		Findings  []Finding `json:"findings" gorm:"serializer:json;type:jsonb"`
+	q := r.URL.Query()
+	sortKey := strings.TrimSpace(q.Get("sort"))
+	orderClause := "claims.created_at DESC, claims.id ASC"
+	switch sortKey {
+	case "", "created_desc":
+		orderClause = "claims.created_at DESC, claims.id ASC"
+	case "score_desc":
+		orderClause = "claims.risk_score DESC, claims.created_at DESC, claims.id ASC"
+	case "priority_desc":
+		orderClause = "CASE claims.priority WHEN 'high' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END DESC, claims.risk_score DESC, claims.created_at DESC, claims.id ASC"
+	default:
+		fail(w, 422, "Unsupported sort option. Use created_desc, score_desc, or priority_desc.")
+		return
 	}
-	result := []Summary{}
-	if err := s.DB.WithContext(r.Context()).Model(&Claim{}).Select("id,created_at,title,risk_score,priority,ai_status,findings").Order("created_at DESC,id").Find(&result).Error; err != nil {
+
+	priority := strings.TrimSpace(q.Get("priority"))
+	if priority != "" && priority != "high" && priority != "medium" && priority != "low" {
+		fail(w, 422, "Unsupported priority filter. Use high, medium, or low.")
+		return
+	}
+
+	reviewStatus := strings.TrimSpace(q.Get("review_status"))
+	switch reviewStatus {
+	case "", "unreviewed", "needs_review", "reviewed", "acknowledged_resubmission":
+	default:
+		fail(w, 422, "Unsupported review_status filter. Use unreviewed, needs_review, reviewed, or acknowledged_resubmission.")
+		return
+	}
+
+	search := strings.TrimSpace(q.Get("search"))
+	if utf8.RuneCountInString(search) > 200 {
+		fail(w, 422, "Search query must be at most 200 characters.")
+		return
+	}
+
+	limit := 0
+	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
+		parsed, err := strconv.Atoi(rawLimit)
+		if err != nil || parsed < 1 || parsed > 100 {
+			fail(w, 422, "Limit must be an integer between 1 and 100.")
+			return
+		}
+		limit = parsed
+	}
+
+	offset := 0
+	if rawOffset := strings.TrimSpace(q.Get("offset")); rawOffset != "" {
+		parsed, err := strconv.Atoi(rawOffset)
+		if err != nil || parsed < 0 {
+			fail(w, 422, "Offset must be a non-negative integer.")
+			return
+		}
+		offset = parsed
+	}
+
+	base := s.DB.WithContext(r.Context()).Table("claims").
+		Joins("LEFT JOIN LATERAL (SELECT id, created_at, decision, note, related_claim_id FROM reviews WHERE reviews.claim_id = claims.id ORDER BY created_at DESC, id DESC LIMIT 1) AS lr ON true")
+	if priority != "" {
+		base = base.Where("claims.priority = ?", priority)
+	}
+	if reviewStatus == "unreviewed" {
+		base = base.Where("lr.id IS NULL")
+	} else if reviewStatus != "" {
+		base = base.Where("lr.decision = ?", reviewStatus)
+	}
+	if search != "" {
+		pattern := "%" + escapeLike(search) + "%"
+		base = base.Where("claims.title ILIKE ? ESCAPE '\\'", pattern)
+	}
+
+	var total int64
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		fail(w, 500, "Could not load claims.")
 		return
 	}
+
+	type claimListRow struct {
+		ID                 string     `gorm:"column:id"`
+		CreatedAt          time.Time  `gorm:"column:created_at"`
+		Title              string     `gorm:"column:title"`
+		RiskScore          int        `gorm:"column:risk_score"`
+		Priority           string     `gorm:"column:priority"`
+		AIStatus           string     `gorm:"column:ai_status"`
+		Findings           []Finding  `gorm:"column:findings;serializer:json;type:jsonb"`
+		ReviewID           *uint64    `gorm:"column:review_id"`
+		ReviewCreatedAt    *time.Time `gorm:"column:review_created_at"`
+		ReviewDecision     *string    `gorm:"column:review_decision"`
+		ReviewNote         *string    `gorm:"column:review_note"`
+		ReviewRelatedClaim *string    `gorm:"column:review_related_claim_id"`
+	}
+
+	query := base.Session(&gorm.Session{}).
+		Select("claims.id, claims.created_at, claims.title, claims.risk_score, claims.priority, claims.ai_status, claims.findings, lr.id AS review_id, lr.created_at AS review_created_at, lr.decision AS review_decision, lr.note AS review_note, lr.related_claim_id AS review_related_claim_id").
+		Order(orderClause)
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	if offset > 0 {
+		query = query.Offset(offset)
+	}
+
+	rows := []claimListRow{}
+	if err := query.Find(&rows).Error; err != nil {
+		fail(w, 500, "Could not load claims.")
+		return
+	}
+
+	result := make([]ClaimSummary, 0, len(rows))
+	for _, row := range rows {
+		findings := row.Findings
+		if findings == nil {
+			findings = []Finding{}
+		}
+		summary := ClaimSummary{
+			ID:        row.ID,
+			CreatedAt: row.CreatedAt,
+			Title:     row.Title,
+			RiskScore: row.RiskScore,
+			Priority:  row.Priority,
+			AIStatus:  row.AIStatus,
+			Findings:  findings,
+		}
+		if row.ReviewID != nil && row.ReviewCreatedAt != nil && row.ReviewDecision != nil && row.ReviewNote != nil {
+			summary.LatestReview = &ReviewSummary{
+				ID:             *row.ReviewID,
+				CreatedAt:      *row.ReviewCreatedAt,
+				Decision:       *row.ReviewDecision,
+				Note:           *row.ReviewNote,
+				RelatedClaimID: row.ReviewRelatedClaim,
+			}
+		}
+		result = append(result, summary)
+	}
+	w.Header().Set("X-Total-Count", strconv.FormatInt(total, 10))
 	send(w, 200, result)
 }
 func (s *Server) loadClaim(w http.ResponseWriter, r *http.Request) (Claim, bool) {
@@ -235,14 +391,16 @@ func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Decision string `json:"decision"`
-		Note     string `json:"note"`
+		Decision       string  `json:"decision"`
+		Note           string  `json:"note"`
+		RelatedClaimID *string `json:"related_claim_id,omitempty"`
 	}
 	if !readJSON(w, r, &input) {
 		return
 	}
 	input.Note = strings.TrimSpace(input.Note)
-	if (input.Decision != "needs_review" && input.Decision != "reviewed") || utf8.RuneCountInString(input.Note) < 3 || utf8.RuneCountInString(input.Note) > 4000 {
+	validDecision := input.Decision == "needs_review" || input.Decision == "reviewed" || input.Decision == "acknowledged_resubmission"
+	if !validDecision || utf8.RuneCountInString(input.Note) < 3 || utf8.RuneCountInString(input.Note) > 4000 {
 		fail(w, 422, "Select a supported decision and write a note of 3-4000 characters.")
 		return
 	}
@@ -250,7 +408,27 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	review := Review{ClaimID: claim.ID, CreatedAt: time.Now().UTC(), Decision: input.Decision, Note: input.Note}
+	var relatedID *string
+	if input.RelatedClaimID != nil {
+		trimmed := strings.TrimSpace(*input.RelatedClaimID)
+		if trimmed != "" {
+			if trimmed == claim.ID {
+				fail(w, 422, "Related claim cannot reference the same claim.")
+				return
+			}
+			var count int64
+			if err := s.DB.WithContext(r.Context()).Model(&Claim{}).Where("id = ?", trimmed).Count(&count).Error; err != nil {
+				fail(w, 500, "Could not validate the related claim.")
+				return
+			}
+			if count == 0 {
+				fail(w, 422, "Related claim not found.")
+				return
+			}
+			relatedID = &trimmed
+		}
+	}
+	review := Review{ClaimID: claim.ID, CreatedAt: time.Now().UTC(), Decision: input.Decision, Note: input.Note, RelatedClaimID: relatedID}
 	if err := s.DB.WithContext(r.Context()).Create(&review).Error; err != nil {
 		fail(w, 500, "Could not save the review.")
 		return

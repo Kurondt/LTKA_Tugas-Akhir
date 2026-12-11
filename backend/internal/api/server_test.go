@@ -247,3 +247,181 @@ func TestIncompleteWorkerReportIsNotPersisted(t *testing.T) {
 		t.Fatal("Incomplete report was saved as an analyzed claim")
 	}
 }
+
+func TestClaimsQueryValidationBeforeDB(t *testing.T) {
+	handler := NewServer(nil, nil, "").Handler()
+	invalidPaths := []string{
+		"/api/claims?sort=invalid",
+		"/api/claims?priority=critical",
+		"/api/claims?review_status=approved",
+		"/api/claims?limit=0",
+		"/api/claims?limit=101",
+		"/api/claims?limit=abc",
+		"/api/claims?offset=-1",
+		"/api/claims?offset=xyz",
+	}
+	for _, path := range invalidPaths {
+		code, raw := request(t, handler, "GET", path, nil)
+		if code != 422 {
+			t.Errorf("%s: expected 422, got %d %s", path, code, raw)
+		}
+	}
+}
+
+func TestPostgresTriageQueueResubmissionAndKnowledgeDelete(t *testing.T) {
+	db := testDB(t)
+	scores := map[string]struct {
+		score    int
+		priority string
+	}{
+		"Low Claim Alpha":    {10, "low"},
+		"High Claim Beta":    {85, "high"},
+		"Medium Claim Gamma": {45, "medium"},
+	}
+	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/knowledge/prepare" {
+			send(w, 200, map[string]any{"chunks": []ReferenceChunk{
+				{ID: "ref-a1", Filename: "policy-a.pdf", Page: 1, Text: "Policy A page 1"},
+				{ID: "ref-a2", Filename: "policy-a.pdf", Page: 2, Text: "Policy A page 2"},
+				{ID: "ref-b1", Filename: "policy-b.pdf", Page: 1, Text: "Policy B page 1"},
+			}})
+			return
+		}
+		var payload struct {
+			Claim ClaimRequest `json:"claim"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&payload)
+		meta := scores[payload.Claim.Title]
+		send(w, 200, Report{
+			Documents:    payload.Claim.Documents,
+			Findings:     []Finding{},
+			Warnings:     []string{},
+			References:   []ReferenceChunk{},
+			RiskScore:    meta.score,
+			Priority:     meta.priority,
+			AIStatus:     "completed",
+			AnalysisMode: "ai",
+			Disclaimer:   "Heuristic priority.",
+		})
+	}))
+	defer worker.Close()
+
+	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+
+	created := map[string]Claim{}
+	for _, title := range []string{"Low Claim Alpha", "High Claim Beta", "Medium Claim Gamma"} {
+		code, raw := request(t, handler, "POST", "/api/claims", map[string]any{
+			"title":     title,
+			"documents": []map[string]string{{"filename": "doc.txt"}},
+		})
+		if code != 201 {
+			t.Fatalf("create %s: %d %s", title, code, raw)
+		}
+		var c Claim
+		_ = json.Unmarshal(raw, &c)
+		created[title] = c
+	}
+
+	// Add two reviews on High Claim Beta: first needs_review, then acknowledged_resubmission linked to Low Claim Alpha.
+	betaID := created["High Claim Beta"].ID
+	alphaID := created["Low Claim Alpha"].ID
+	code, raw := request(t, handler, "POST", "/api/claims/"+betaID+"/reviews", map[string]any{
+		"decision": "needs_review",
+		"note":     "Initial triage check.",
+	})
+	if code != 201 {
+		t.Fatalf("first review: %d %s", code, raw)
+	}
+	// Self-referencing related_claim_id must fail.
+	code, _ = request(t, handler, "POST", "/api/claims/"+betaID+"/reviews", map[string]any{
+		"decision":         "acknowledged_resubmission",
+		"note":             "Self link test.",
+		"related_claim_id": betaID,
+	})
+	if code != 422 {
+		t.Fatalf("expected 422 for self-referencing related_claim_id, got %d", code)
+	}
+	// Missing related_claim_id must fail.
+	code, _ = request(t, handler, "POST", "/api/claims/"+betaID+"/reviews", map[string]any{
+		"decision":         "acknowledged_resubmission",
+		"note":             "Missing link test.",
+		"related_claim_id": "nonexistent-claim-id",
+	})
+	if code != 422 {
+		t.Fatalf("expected 422 for missing related_claim_id, got %d", code)
+	}
+	// Valid acknowledged_resubmission with related_claim_id succeeds.
+	code, raw = request(t, handler, "POST", "/api/claims/"+betaID+"/reviews", map[string]any{
+		"decision":         "acknowledged_resubmission",
+		"note":             "Corrected billing resubmission verified.",
+		"related_claim_id": alphaID,
+	})
+	if code != 201 {
+		t.Fatalf("resubmission review: %d %s", code, raw)
+	}
+
+	// Sort by priority_desc and verify latest_review + X-Total-Count.
+	r := httptest.NewRequest("GET", "/api/claims?sort=priority_desc&limit=2&offset=0", nil)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("list claims: %d %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("X-Total-Count"); got != "3" {
+		t.Fatalf("expected X-Total-Count=3, got %q", got)
+	}
+	var listed []ClaimSummary
+	if err := json.Unmarshal(w.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 2 || listed[0].Title != "High Claim Beta" || listed[1].Title != "Medium Claim Gamma" {
+		t.Fatalf("unexpected priority_desc order: %+v", listed)
+	}
+	if listed[0].LatestReview == nil || listed[0].LatestReview.Decision != "acknowledged_resubmission" {
+		t.Fatalf("expected latest_review=acknowledged_resubmission, got %+v", listed[0].LatestReview)
+	}
+	if listed[0].LatestReview.RelatedClaimID == nil || *listed[0].LatestReview.RelatedClaimID != alphaID {
+		t.Fatalf("expected related_claim_id=%s, got %+v", alphaID, listed[0].LatestReview.RelatedClaimID)
+	}
+	if listed[1].LatestReview != nil {
+		t.Fatalf("expected nil latest_review for unreviewed claim, got %+v", listed[1].LatestReview)
+	}
+
+	// Filter by review_status=unreviewed and search.
+	code, raw = request(t, handler, "GET", "/api/claims?review_status=unreviewed&search=Gamma", nil)
+	if code != 200 {
+		t.Fatalf("filter unreviewed: %d %s", code, raw)
+	}
+	_ = json.Unmarshal(raw, &listed)
+	if len(listed) != 1 || listed[0].Title != "Medium Claim Gamma" {
+		t.Fatalf("unexpected filtered claims: %+v", listed)
+	}
+
+	// Filter by priority=high & review_status=acknowledged_resubmission.
+	code, raw = request(t, handler, "GET", "/api/claims?priority=high&review_status=acknowledged_resubmission", nil)
+	if code != 200 {
+		t.Fatalf("filter priority+review_status: %d %s", code, raw)
+	}
+	_ = json.Unmarshal(raw, &listed)
+	if len(listed) != 1 || listed[0].ID != betaID {
+		t.Fatalf("unexpected high+resubmission claims: %+v", listed)
+	}
+
+	// Knowledge base upload + delete.
+	uploadReq := httptest.NewRequest("POST", "/api/knowledge", strings.NewReader("placeholder"))
+	uploadReq.Header.Set("Content-Type", "multipart/form-data; boundary=test")
+	uploadRec := httptest.NewRecorder()
+	handler.ServeHTTP(uploadRec, uploadReq)
+	if uploadRec.Code != 200 {
+		t.Fatalf("upload knowledge: %d %s", uploadRec.Code, uploadRec.Body.String())
+	}
+
+	code, raw = request(t, handler, "DELETE", "/api/knowledge/policy-a.pdf", nil)
+	if code != 200 || !bytes.Contains(raw, []byte(`"deleted_chunks":2`)) || !bytes.Contains(raw, []byte(`"total_chunks":1`)) {
+		t.Fatalf("delete knowledge: %d %s", code, raw)
+	}
+	code, _ = request(t, handler, "DELETE", "/api/knowledge/policy-a.pdf", nil)
+	if code != 404 {
+		t.Fatalf("expected 404 deleting missing knowledge, got %d", code)
+	}
+}

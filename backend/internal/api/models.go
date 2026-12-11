@@ -75,11 +75,29 @@ type Claim struct {
 	Reviews   []Review `json:"reviews,omitempty" gorm:"foreignKey:ClaimID;constraint:OnDelete:RESTRICT"`
 }
 type Review struct {
-	ID        uint64    `json:"id" gorm:"primaryKey"`
-	ClaimID   string    `json:"claim_id" gorm:"not null;size:32;index"`
-	CreatedAt time.Time `json:"created_at" gorm:"not null"`
-	Decision  string    `json:"decision" gorm:"not null;size:24"`
-	Note      string    `json:"note" gorm:"not null"`
+	ID             uint64    `json:"id" gorm:"primaryKey"`
+	ClaimID        string    `json:"claim_id" gorm:"not null;size:32;index"`
+	CreatedAt      time.Time `json:"created_at" gorm:"not null"`
+	Decision       string    `json:"decision" gorm:"not null;size:32"`
+	Note           string    `json:"note" gorm:"not null"`
+	RelatedClaimID *string   `json:"related_claim_id,omitempty" gorm:"size:32;index"`
+}
+type ReviewSummary struct {
+	ID             uint64    `json:"id"`
+	CreatedAt      time.Time `json:"created_at"`
+	Decision       string    `json:"decision"`
+	Note           string    `json:"note"`
+	RelatedClaimID *string   `json:"related_claim_id,omitempty"`
+}
+type ClaimSummary struct {
+	ID           string         `json:"id"`
+	CreatedAt    time.Time      `json:"created_at"`
+	Title        string         `json:"title"`
+	RiskScore    int            `json:"risk_score"`
+	Priority     string         `json:"priority"`
+	AIStatus     string         `json:"ai_status"`
+	Findings     []Finding      `json:"findings" gorm:"serializer:json;type:jsonb"`
+	LatestReview *ReviewSummary `json:"latest_review" gorm:"-"`
 }
 type ClaimRequest struct {
 	Title     string     `json:"title"`
