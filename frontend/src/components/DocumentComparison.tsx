@@ -1,7 +1,9 @@
-import type { ClaimDocument } from "../api";
+import type { ClaimDocument, ClaimFile } from "../api";
 
 interface DocumentComparisonProps {
   documents: ClaimDocument[];
+  files?: ClaimFile[];
+  onPreviewFile?: (file: ClaimFile) => void;
 }
 
 const DOC_TYPE_LABELS: Record<ClaimDocument["document_type"], string> = {
@@ -17,17 +19,19 @@ interface ComparisonRow {
   mismatch: boolean;
 }
 
+const EMPTY_CELL = "-";
+
 function normalizeText(value: string | null | undefined): string {
   return (value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 function formatTotal(doc: ClaimDocument): string {
-  if (typeof doc.total_amount !== "number") return "—";
+  if (typeof doc.total_amount !== "number") return EMPTY_CELL;
   return `${doc.currency} ${doc.total_amount.toLocaleString("en-US")}`;
 }
 
 function formatLineItemSum(doc: ClaimDocument): string {
-  if (!doc.item_amounts.length) return "—";
+  if (!doc.item_amounts.length) return EMPTY_CELL;
   const sum = doc.item_amounts.reduce((acc, n) => acc + n, 0);
   return `${doc.currency} ${sum.toLocaleString("en-US")}`;
 }
@@ -54,32 +58,32 @@ function buildRows(documents: ClaimDocument[]): ComparisonRow[] {
   const candidates: ComparisonRow[] = [
     {
       label: "Patient",
-      values: documents.map((d) => d.patient_name?.trim() || "—"),
+      values: documents.map((d) => d.patient_name?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.patient_name)),
     },
     {
       label: "Participant ID",
-      values: documents.map((d) => d.participant_id?.trim() || "—"),
+      values: documents.map((d) => d.participant_id?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.participant_id)),
     },
     {
       label: "Provider",
-      values: documents.map((d) => d.provider?.trim() || "—"),
+      values: documents.map((d) => d.provider?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.provider)),
     },
     {
       label: "Invoice #",
-      values: documents.map((d) => d.invoice_number?.trim() || "—"),
+      values: documents.map((d) => d.invoice_number?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.invoice_number)),
     },
     {
       label: "Service date",
-      values: documents.map((d) => d.service_date?.trim() || "—"),
+      values: documents.map((d) => d.service_date?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.service_date)),
     },
     {
       label: "Registration date",
-      values: documents.map((d) => d.registration_date?.trim() || "—"),
+      values: documents.map((d) => d.registration_date?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.registration_date)),
     },
     {
@@ -99,24 +103,29 @@ function buildRows(documents: ClaimDocument[]): ComparisonRow[] {
     },
     {
       label: "Diagnosis",
-      values: documents.map((d) => d.diagnosis?.trim() || "—"),
+      values: documents.map((d) => d.diagnosis?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.diagnosis)),
     },
     {
       label: "Procedure",
-      values: documents.map((d) => d.procedure?.trim() || "—"),
+      values: documents.map((d) => d.procedure?.trim() || EMPTY_CELL),
       mismatch: hasTextMismatch(documents.map((d) => d.procedure)),
     },
   ];
-  return candidates.filter((row) => row.values.some((v) => v !== "—"));
+  return candidates.filter((row) => row.values.some((v) => v !== EMPTY_CELL));
 }
 
-export function DocumentComparison({ documents }: DocumentComparisonProps) {
+export function DocumentComparison({
+  documents,
+  files = [],
+  onPreviewFile,
+}: DocumentComparisonProps) {
   const rows = buildRows(documents);
   if (rows.length === 0) return null;
 
   const mismatchCount = rows.filter((r) => r.mismatch).length;
   const isSingle = documents.length === 1;
+  const fileByName = new Map(files.map((f) => [f.filename, f]));
 
   return (
     <section
@@ -156,14 +165,26 @@ export function DocumentComparison({ documents }: DocumentComparisonProps) {
           <thead>
             <tr>
               <th scope="col">Field</th>
-              {documents.map((doc, i) => (
-                <th scope="col" key={`${doc.filename}-${i}`}>
-                  <span className="col-doc-type">
-                    {DOC_TYPE_LABELS[doc.document_type]}
-                  </span>
-                  <span className="col-doc-file">{doc.filename}</span>
-                </th>
-              ))}
+              {documents.map((doc, i) => {
+                const attached = fileByName.get(doc.filename);
+                return (
+                  <th scope="col" key={`${doc.filename}-${i}`}>
+                    <span className="col-doc-type">
+                      {DOC_TYPE_LABELS[doc.document_type]}
+                    </span>
+                    <span className="col-doc-file">{doc.filename}</span>
+                    {attached && onPreviewFile && (
+                      <button
+                        type="button"
+                        className="link-button compact-link"
+                        onClick={() => onPreviewFile(attached)}
+                      >
+                        View original
+                      </button>
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -181,7 +202,7 @@ export function DocumentComparison({ documents }: DocumentComparisonProps) {
                 {row.values.map((val, i) => (
                   <td
                     key={i}
-                    className={val === "—" ? "empty-cell" : undefined}
+                    className={val === EMPTY_CELL ? "empty-cell" : undefined}
                   >
                     {val}
                   </td>

@@ -4,6 +4,8 @@ import type { ClaimDocument } from "../api";
 interface DocumentFormEditorProps {
   documents: ClaimDocument[];
   documentJSON: string;
+  previewFilesByName?: Record<string, File>;
+  onPreviewFile?: (file: File) => void;
   onDocumentsChange: (docs: ClaimDocument[]) => void;
   onJsonChange: (raw: string) => void;
 }
@@ -45,9 +47,22 @@ function formatAmount(value: number, currency: string): string {
   return `${currency} ${value.toLocaleString("en-US")}`;
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const CORE_TYPES: Array<{
+  type: ClaimDocument["document_type"];
+  label: string;
+}> = [
+  { type: "claim_form", label: "Claim form" },
+  { type: "receipt", label: "Receipt" },
+  { type: "medical_summary", label: "Medical summary" },
+];
+
 export function DocumentFormEditor({
   documents,
   documentJSON,
+  previewFilesByName,
+  onPreviewFile,
   onDocumentsChange,
   onJsonChange,
 }: DocumentFormEditorProps) {
@@ -55,6 +70,10 @@ export function DocumentFormEditor({
   const safeIndex =
     documents.length === 0 ? 0 : Math.min(activeIndex, documents.length - 1);
   const current = documents[safeIndex];
+  const matchedFile =
+    current && previewFilesByName
+      ? previewFilesByName[current.filename]
+      : undefined;
 
   function updateCurrent(patch: Partial<ClaimDocument>) {
     if (!current) return;
@@ -109,6 +128,16 @@ export function DocumentFormEditor({
     typeof current.total_amount === "number" &&
     Math.abs(lineItemSum - current.total_amount) > 0.01;
 
+  const hasDateOrderWarning =
+    current !== undefined &&
+    Boolean(current.service_date) &&
+    Boolean(current.registration_date) &&
+    ISO_DATE_RE.test(current.service_date ?? "") &&
+    ISO_DATE_RE.test(current.registration_date ?? "") &&
+    (current.service_date ?? "") < (current.registration_date ?? "");
+
+  const presentTypes = new Set(documents.map((d) => d.document_type));
+
   return (
     <div className="doc-editor">
       <div className="doc-editor-bar">
@@ -141,7 +170,16 @@ export function DocumentFormEditor({
                   aria-label={`Remove ${doc.filename}`}
                   onClick={() => removeDocument(i)}
                 >
-                  ×
+                  <svg
+                    className="completeness-icon"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 4l8 8M12 4l-8 8" strokeLinecap="round" />
+                  </svg>
                 </button>
               )}
             </div>
@@ -158,12 +196,78 @@ export function DocumentFormEditor({
         )}
       </div>
 
+      {documents.length > 0 && (
+        <div
+          className="bundle-completeness"
+          aria-label="Document bundle completeness"
+        >
+          {CORE_TYPES.map((item) => {
+            const present = presentTypes.has(item.type);
+            return (
+              <span
+                key={item.type}
+                className={`completeness-chip ${present ? "present" : "missing"}`}
+              >
+                {present ? (
+                  <svg
+                    className="completeness-icon"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M3.2 8.4 6.5 11.7 12.8 4.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className="completeness-icon"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    aria-hidden="true"
+                  >
+                    <circle cx="8" cy="8" r="5" />
+                  </svg>
+                )}
+                <span>{item.label}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       {current ? (
         <div
           className="doc-form-panel"
           role="tabpanel"
           aria-label={`Fields for ${current.filename}`}
         >
+          {matchedFile && onPreviewFile && (
+            <div className="doc-form-head">
+              <span className="doc-form-file-label">
+                Uploaded file: <strong>{matchedFile.name}</strong>
+              </span>
+              <button
+                type="button"
+                className="button secondary compact"
+                onClick={() => onPreviewFile(matchedFile)}
+              >
+                Preview uploaded file
+              </button>
+            </div>
+          )}
+          {hasDateOrderWarning && (
+            <div className="inline-warning" role="status">
+              Service date ({current.service_date}) precedes registration date (
+              {current.registration_date}).
+            </div>
+          )}
           <div className="doc-form-grid">
             <div className="field">
               <label htmlFor="doc-filename">Filename</label>
@@ -401,8 +505,8 @@ export function DocumentFormEditor({
       ) : (
         <div className="doc-empty-box">
           <p className="clean-copy">
-            Extract uploaded files above, add a blank document, or load a fixture
-            below to review structured fields.
+            Extract uploaded files above, add a blank document, or load a
+            fixture below to review structured fields.
           </p>
         </div>
       )}

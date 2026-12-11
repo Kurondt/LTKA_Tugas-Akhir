@@ -29,33 +29,33 @@ colors:
   error-ink: "#991b1b"
 typography:
   headline:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+    fontFamily: "\"IBM Plex Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
     fontSize: "1.625rem"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "-0.02em"
   title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+    fontFamily: "\"IBM Plex Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 800
+    fontWeight: 700
     lineHeight: 1.3
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+    fontFamily: "\"IBM Plex Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+    fontFamily: "\"IBM Plex Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
     fontSize: "0.9375rem"
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.4
   priority-numeral:
-    fontFamily: "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
-    fontSize: "2rem"
-    fontWeight: 800
-    lineHeight: 1
+    fontFamily: "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Consolas, monospace"
+    fontSize: "1.0625rem"
+    fontWeight: 600
+    lineHeight: 1.25
   code:
-    fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace"
+    fontFamily: "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Consolas, monospace"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.5
@@ -100,7 +100,7 @@ components:
 Sentinel's operational web workspace uses the **Guided Hospital Verification Desk** visual system. It combines the steady authority of an official hospital information system (deep dark-teal institutional sidebar, crisp slate-paper canvas, clean white reading sheets) with a calm white numbered 6-step verification track and large, uncluttered `16px` typography.
 
 Core visual posture:
-- **Signals, never verdicts:** Review priority (`0–100`) and amber flags indicate where a verifier should inspect first—never a fraud probability.
+- **Signals, never verdicts:** Review priority (`0–100`) and amber flags indicate where a verifier should inspect first, never a fraud probability.
 - **No dashboard fluff:** Zero 4-box KPI stat headers, zero eyebrow kickers, and zero tiny micro-text metadata clutter.
 - **Single combined sidebar:** Navigation, the ranked priority queue, and service-mode status live inside one `300px` dark-teal institutional rail so the main workspace commits fully to the open claim dossier.
 
@@ -113,10 +113,10 @@ Core visual posture:
 
 ## Typography
 
-- **Workhorse UI Stack:** `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` with `16px` (`1rem`) base body size and `1.5` line height.
-- **Minimum Readability Floor:** Avoid tiny `10px–11px` helper text; secondary labels stay at `14px–15px` (`0.875rem–0.9375rem`).
+- **Self-Hosted Clinical Stack:** `"IBM Plex Sans"` (400, 500, 600, 700) for all workspace and sidebar priority queue UI copy, paired with `"IBM Plex Mono"` (400, 500, 600) for priority numerals, chunk identifiers, pagination counters, and raw source text. Base body size is `16px` (`1rem`) with `1.5` line height.
+- **Minimum Readability Floor:** Avoid tiny `10px–11px` helper text; secondary labels stay at `13px–15px` (`0.8125rem–0.9375rem`).
 - **Tabular Numerals:** All priority scores (`risk_score`) and nav counts apply `font-variant-numeric: tabular-nums`.
-- **Measure:** Finding explanations cap at `72ch` for comfortable sustained reading during long shifts.
+- **Measure:** Finding explanations and indexed reference chunks cap at `72ch` for comfortable sustained reading during long shifts.
 
 ## Layout
 

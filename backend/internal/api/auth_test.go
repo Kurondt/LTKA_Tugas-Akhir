@@ -162,10 +162,14 @@ func TestPostgresAuthRBACAndReviewerAuditTrail(t *testing.T) {
 		t.Fatalf("verifier DELETE /api/knowledge: expected 403, got %d", rec.Code)
 	}
 
-	// Admin CAN upload and delete knowledge.
+	// Admin CAN upload, Verifier CAN inspect content, and Admin CAN delete knowledge.
 	rec = authedRequest(adminCookie, "POST", "/api/knowledge", "multipart/form-data; boundary=test", "placeholder")
 	if rec.Code != 200 {
 		t.Fatalf("admin POST /api/knowledge: expected 200, got %d %s", rec.Code, rec.Body.String())
+	}
+	rec = authedRequest(verifierCookie, "GET", "/api/knowledge/policy.pdf", "", "")
+	if rec.Code != 200 || !bytes.Contains(rec.Body.Bytes(), []byte(`"Guideline text"`)) {
+		t.Fatalf("verifier GET /api/knowledge/policy.pdf: expected 200, got %d %s", rec.Code, rec.Body.String())
 	}
 	rec = authedRequest(adminCookie, "DELETE", "/api/knowledge/policy.pdf", "", "")
 	if rec.Code != 200 {

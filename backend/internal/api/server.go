@@ -54,6 +54,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/extract", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, false) })
 	mux.HandleFunc("POST /api/knowledge", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, true) })
 	mux.HandleFunc("GET /api/knowledge", s.knowledge)
+	mux.HandleFunc("GET /api/knowledge/{filename}", s.knowledgeDocument)
 	mux.HandleFunc("DELETE /api/knowledge/{filename}", s.deleteKnowledge)
 	mux.HandleFunc("POST /api/claims", s.analyze)
 	mux.HandleFunc("GET /api/claims", s.claims)
@@ -183,6 +184,31 @@ func (s *Server) knowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	send(w, 200, result)
+}
+func (s *Server) knowledgeDocument(w http.ResponseWriter, r *http.Request) {
+	filename := strings.TrimSpace(r.PathValue("filename"))
+	if filename == "" || utf8.RuneCountInString(filename) > 200 {
+		fail(w, 422, "Provide a valid reference filename.")
+		return
+	}
+	chunks := []ReferenceChunk{}
+	if err := s.DB.WithContext(r.Context()).Where("filename = ?", filename).Order("page ASC, id ASC").Find(&chunks).Error; err != nil {
+		fail(w, 500, "Could not load reference content.")
+		return
+	}
+	if len(chunks) == 0 {
+		fail(w, 404, "Reference not found.")
+		return
+	}
+	seenPages := make(map[int]struct{})
+	for _, chunk := range chunks {
+		seenPages[chunk.Page] = struct{}{}
+	}
+	send(w, 200, map[string]any{
+		"filename": filename,
+		"pages":    len(seenPages),
+		"chunks":   chunks,
+	})
 }
 func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
 	filename := strings.TrimSpace(r.PathValue("filename"))

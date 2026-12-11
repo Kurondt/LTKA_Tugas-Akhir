@@ -207,6 +207,27 @@ Appends a new immutable reviewer decision record (never overwrites prior reviews
 
 Lists indexed reference documents grouped by `filename` with `pages` and `chunks` counts.
 
+### `GET /api/knowledge/{filename}`
+
+Returns all indexed chunks for `{filename}` ordered by `page ASC, id ASC` so verifiers and admins can inspect the parsed reference content.
+
+- **200 OK**:
+  ```json
+  {
+    "filename": "policy.pdf",
+    "pages": 2,
+    "chunks": [
+      {
+        "id": "a1b2c3d4...",
+        "filename": "policy.pdf",
+        "page": 1,
+        "text": "..."
+      }
+    ]
+  }
+  ```
+- **404 Not Found**: No indexed chunks matched `{filename}`.
+
 ### `POST /api/knowledge` (`admin` role when `AUTH_ENABLED=true`)
 
 Accepts `multipart/form-data` (`files`, 1–10 files), extracts chunks via `/internal/knowledge/prepare`, and upserts into `reference_chunks`.

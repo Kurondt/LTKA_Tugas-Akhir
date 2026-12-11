@@ -8,13 +8,13 @@ This plan breaks down the **frontend-only** work derived from [`plan.md`](../pla
 
 ### Existing Files
 
-| File                                               | Current Role                                                                                                                             | Key Technical Debt / Gaps                                                                                                                                      |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/App.tsx`](src/App.tsx)                       | 805-line monolith containing layout, health banner, claim queue, new-claim form, claim detail report, knowledge base, and chat assistant | Too large to extend safely; forces verifiers to edit raw JSON for extracted fields; no queue sorting/filtering; no cross-document comparison view.             |
-| [`src/api.ts`](src/api.ts)                         | Zod v4 response schemas (`claimSchema`, `documentSchema`, `healthSchema`, etc.) and `fetch` / `FormData` helpers                         | Missing query-string builder for triage filters, auth/401 handling, delete-reference helper, and optional attachment preview endpoints.                        |
-| [`src/style.css`](src/style.css)                   | 811-line custom stylesheet (teal/slate theme, fixed sidebar, responsive breakpoints at `<=1050px`, `<=760px`, `>=1500px`)                 | Needs structured styles for tabs, multi-column field grids, triage toolbar, cross-document diff table, modals/drawers, and login layout.                       |
-| [`src/App.test.tsx`](src/App.test.tsx) / `api.test.ts` | Vitest + React Testing Library integration tests mocking `fetch`                                                                     | Must be expanded per module to keep V8 coverage above thresholds.                                                                                              |
-| [`nginx.conf`](nginx.conf)                         | Serves Vite bundle and proxies `/api/` to `http://api:8080` (`101m` upload cap, `360s` proxy timeout)                                    | Missing HTTP security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and static asset cache headers for cloud deployment.     |
+| File                                                   | Current Role                                                                                                                             | Key Technical Debt / Gaps                                                                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/App.tsx`](src/App.tsx)                           | 805-line monolith containing layout, health banner, claim queue, new-claim form, claim detail report, knowledge base, and chat assistant | Too large to extend safely; forces verifiers to edit raw JSON for extracted fields; no queue sorting/filtering; no cross-document comparison view.         |
+| [`src/api.ts`](src/api.ts)                             | Zod v4 response schemas (`claimSchema`, `documentSchema`, `healthSchema`, etc.) and `fetch` / `FormData` helpers                         | Missing query-string builder for triage filters, auth/401 handling, delete-reference helper, and optional attachment preview endpoints.                    |
+| [`src/style.css`](src/style.css)                       | 811-line custom stylesheet (teal/slate theme, fixed sidebar, responsive breakpoints at `<=1050px`, `<=760px`, `>=1500px`)                | Needs structured styles for tabs, multi-column field grids, triage toolbar, cross-document diff table, modals/drawers, and login layout.                   |
+| [`src/App.test.tsx`](src/App.test.tsx) / `api.test.ts` | Vitest + React Testing Library integration tests mocking `fetch`                                                                         | Must be expanded per module to keep V8 coverage above thresholds.                                                                                          |
+| [`nginx.conf`](nginx.conf)                             | Serves Vite bundle and proxies `/api/` to `http://api:8080` (`101m` upload cap, `360s` proxy timeout)                                    | Missing HTTP security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and static asset cache headers for cloud deployment. |
 
 ### Non-Negotiable Frontend Rules (from [`CONTRIBUTING.md`](../CONTRIBUTING.md) & [`vite.config.ts`](vite.config.ts))
 
@@ -71,7 +71,7 @@ frontend/src/
 
 ### Stage F0 — Structural Refactor (No Backend Changes Needed)
 
-*Goal: Split `App.tsx` cleanly while keeping 100% behavioral parity and all existing tests passing.*
+_Goal: Split `App.tsx` cleanly while keeping 100% behavioral parity and all existing tests passing._
 
 1. Split `src/api.ts` into `src/api/schemas.ts` and `src/api/client.ts` (re-export from `src/api.ts` if needed for smooth migration).
 2. Extract `Layout`, `EvidenceSource`, `ReferenceList`, `EmptyState`, `ClaimQueue`, `NewClaimFlow`, `ClaimReport`, `KnowledgeBaseView`, and `AssistantView` from `App.tsx`.
@@ -82,7 +82,7 @@ frontend/src/
 
 ### Stage F1 — Structured Document Editor & Upload UX (No Backend Changes Needed)
 
-*Goal: Directly fulfill Slide 2 & Objective 1/4 by eliminating raw JSON editing for human verifiers using today's `/api/extract` and `/api/claims` endpoints.*
+_Goal: Directly fulfill Slide 2 & Objective 1/4 by eliminating raw JSON editing for human verifiers using today's `/api/extract` and `/api/claims` endpoints._
 
 1. **Multi-File Upload & Validation (`FileDropzone.tsx`)**
    - Upgrade raw `<input type="file">` to a drag-and-drop zone with a visible selected-file list (filename, size, detected format, remove button).
@@ -105,7 +105,7 @@ frontend/src/
 
 ### Stage F2 — Prioritized Triage Queue & Cross-Document Report View
 
-*Goal: Directly fulfill the core problem statement ("agar verifikator dapat memprioritaskan pemeriksaan") and Slide 2/3/5 presentation goals.*
+_Goal: Directly fulfill the core problem statement ("agar verifikator dapat memprioritaskan pemeriksaan") and Slide 2/3/5 presentation goals._
 
 1. **Triage Controls & Queue (`ClaimQueue.tsx`)**
    - **Immediate (works with current `GET /api/claims`):**
@@ -133,14 +133,14 @@ frontend/src/
 
 ### Stage F3 — Knowledge Base & Reference Assistant Enhancements
 
-*Goal: Make reference management and evidence Q&A practical for daily verifier workflows.*
+_Goal: Make reference management and evidence Q&A practical for daily verifier workflows._
 
 1. **Knowledge Base (`KnowledgeBaseView.tsx`)**
    - Upgrade upload area to `FileDropzone` (PDF/TXT/MD, max 10 files / 10 MB / 20 pages).
    - Add client-side search/filter across indexed reference filenames and display total files, pages, and chunks.
    - Add a **Delete reference** button with confirmation dialog, wired to `DELETE /api/knowledge/{filename}` (can be conditionally enabled once the backend endpoint is live).
 2. **Reference Assistant (`AssistantView.tsx`)**
-   - Add one-click contextual starter prompts when a claim is selected (e.g., *"Check whether the documented diagnosis and procedure align with uploaded guidelines."*).
+   - Add one-click contextual starter prompts when a claim is selected (e.g., _"Check whether the documented diagnosis and procedure align with uploaded guidelines."_).
    - Maintain a scrollable **session Q&A history** (most recent conversation turns during the current session) instead of overwriting the previous answer on each question.
    - Clearly distinguish verified quotation cards from fallback unverified-citation notices, and allow jumping from a citation badge directly to the matching reference chunk below.
 
@@ -148,7 +148,7 @@ frontend/src/
 
 ### Stage F4 — Security, Verifier Auth, Document Preview & Cloud Ingress (Depends on `plan.md` Phases 3–4)
 
-*Goal: Integrate with the Phase 3 backend security & Huawei Cloud OBS storage features.*
+_Goal: Integrate with the Phase 3 backend security & Huawei Cloud OBS storage features._
 
 1. **Verifier Authentication (`LoginView.tsx` + `api/client.ts`)**
    - Add login screen (`POST /api/auth/login`), logout (`POST /api/auth/logout`), and session probe (`GET /api/auth/me`).
@@ -177,16 +177,16 @@ frontend/src/
 
 This table clarifies what the frontend can build **today** vs. what requires backend coordination from [`plan.md`](../plan.md):
 
-| Frontend Feature                        | API Endpoint                               | Availability   | Frontend Strategy                                                                   |
-| --------------------------------------- | ------------------------------------------ | -------------- | ----------------------------------------------------------------------------------- |
-| Structured document form & OCR upload   | `POST /api/extract`, `POST /api/claims`    | **Ready now**  | Build immediately in Stage F1 against current `documentSchema`.                     |
-| Triage queue sorting, filters & search  | `GET /api/claims`                          | **Ready now** (client-side); Phase 1 (server-side) | Ship client-side sorting/filtering in Stage F2, then switch to server query params when Go API adds them. |
-| Cross-document comparison matrix        | `GET /api/claims/{id}`                     | **Ready now**  | Pure frontend computation on `claim.documents`.                                     |
-| Reference Assistant session history     | `POST /api/chat`, `GET /api/claims/{id}`   | **Ready now**  | Pure frontend state over existing endpoint.                                         |
-| Delete knowledge base reference         | `DELETE /api/knowledge/{filename}`         | **Plan Ph 1**  | Define client method & UI; enable once backend route is merged.                     |
-| Review status on claim queue rows       | `GET /api/claims` (`latest_review` field)  | **Plan Ph 1**  | Add optional field to `claimSummarySchema` so UI degrades gracefully before rollout. |
-| Verifier login & reviewer audit identity | `/api/auth/*`, `Review.reviewer_name`     | **Plan Ph 3**  | Build behind optional auth mode / mockable in Vitest until backend auth lands.      |
-| Original scan / PDF preview (OBS)       | `GET /api/claims/{id}/files/{filename}`    | **Plan Ph 3**  | Show preview trigger only when attachment metadata is present on the claim.         |
+| Frontend Feature                         | API Endpoint                              | Availability                                       | Frontend Strategy                                                                                         |
+| ---------------------------------------- | ----------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Structured document form & OCR upload    | `POST /api/extract`, `POST /api/claims`   | **Ready now**                                      | Build immediately in Stage F1 against current `documentSchema`.                                           |
+| Triage queue sorting, filters & search   | `GET /api/claims`                         | **Ready now** (client-side); Phase 1 (server-side) | Ship client-side sorting/filtering in Stage F2, then switch to server query params when Go API adds them. |
+| Cross-document comparison matrix         | `GET /api/claims/{id}`                    | **Ready now**                                      | Pure frontend computation on `claim.documents`.                                                           |
+| Reference Assistant session history      | `POST /api/chat`, `GET /api/claims/{id}`  | **Ready now**                                      | Pure frontend state over existing endpoint.                                                               |
+| Delete knowledge base reference          | `DELETE /api/knowledge/{filename}`        | **Plan Ph 1**                                      | Define client method & UI; enable once backend route is merged.                                           |
+| Review status on claim queue rows        | `GET /api/claims` (`latest_review` field) | **Plan Ph 1**                                      | Add optional field to `claimSummarySchema` so UI degrades gracefully before rollout.                      |
+| Verifier login & reviewer audit identity | `/api/auth/*`, `Review.reviewer_name`     | **Plan Ph 3**                                      | Build behind optional auth mode / mockable in Vitest until backend auth lands.                            |
+| Original scan / PDF preview (OBS)        | `GET /api/claims/{id}/files/{filename}`   | **Plan Ph 3**                                      | Show preview trigger only when attachment metadata is present on the claim.                               |
 
 ---
 

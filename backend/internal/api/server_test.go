@@ -266,6 +266,10 @@ func TestClaimsQueryValidationBeforeDB(t *testing.T) {
 			t.Errorf("%s: expected 422, got %d %s", path, code, raw)
 		}
 	}
+	longFilename := "/api/knowledge/" + strings.Repeat("a", 201)
+	if code, raw := request(t, handler, "GET", longFilename, nil); code != 422 {
+		t.Errorf("long knowledge filename: expected 422, got %d %s", code, raw)
+	}
 }
 
 func TestPostgresTriageQueueResubmissionAndKnowledgeDelete(t *testing.T) {
@@ -411,13 +415,33 @@ func TestPostgresTriageQueueResubmissionAndKnowledgeDelete(t *testing.T) {
 		t.Fatalf("unexpected high+resubmission claims: %+v", listed)
 	}
 
-	// Knowledge base upload + delete.
+	// Knowledge base upload + content inspection + delete.
 	uploadReq := httptest.NewRequest("POST", "/api/knowledge", strings.NewReader("placeholder"))
 	uploadReq.Header.Set("Content-Type", "multipart/form-data; boundary=test")
 	uploadRec := httptest.NewRecorder()
 	handler.ServeHTTP(uploadRec, uploadReq)
 	if uploadRec.Code != 200 {
 		t.Fatalf("upload knowledge: %d %s", uploadRec.Code, uploadRec.Body.String())
+	}
+
+	code, raw = request(t, handler, "GET", "/api/knowledge/policy-a.pdf", nil)
+	if code != 200 {
+		t.Fatalf("get knowledge document: %d %s", code, raw)
+	}
+	var doc struct {
+		Filename string           `json:"filename"`
+		Pages    int              `json:"pages"`
+		Chunks   []ReferenceChunk `json:"chunks"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Filename != "policy-a.pdf" || doc.Pages != 2 || len(doc.Chunks) != 2 || doc.Chunks[0].Page != 1 || doc.Chunks[1].Page != 2 {
+		t.Fatalf("unexpected knowledge document payload: %+v", doc)
+	}
+	code, _ = request(t, handler, "GET", "/api/knowledge/missing.pdf", nil)
+	if code != 404 {
+		t.Fatalf("expected 404 getting missing knowledge document, got %d", code)
 	}
 
 	code, raw = request(t, handler, "DELETE", "/api/knowledge/policy-a.pdf", nil)
