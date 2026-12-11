@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     llm_json_mode: bool = True
     llm_timeout: float = 90
     demo_mode: bool = False
+    internal_api_token: str = ""
 
     @property
     def ai_ready(self) -> bool:

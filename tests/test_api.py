@@ -473,3 +473,26 @@ def test_main_mode_provider_failure_returns_error(monkeypatch):
             },
         )
         assert response.status_code == 502
+
+
+def test_internal_token_protects_worker_routes():
+    app = create_app(Settings(demo_mode=True, internal_api_token="secret-internal-token"))
+    with TestClient(app) as test:
+        assert test.get("/internal/health").status_code == 200
+        assert test.post("/internal/chat", json={"question": "Any references?"}).status_code == 401
+        assert (
+            test.post(
+                "/internal/chat",
+                headers={"X-Internal-Token": "wrong-token"},
+                json={"question": "Any references?"},
+            ).status_code
+            == 401
+        )
+        assert (
+            test.post(
+                "/internal/chat",
+                headers={"X-Internal-Token": "secret-internal-token"},
+                json={"question": "Any references?"},
+            ).status_code
+            == 200
+        )

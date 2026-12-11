@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sentinel/backend/internal/auth"
 	"strconv"
 	"strings"
 	"time"
@@ -19,17 +20,28 @@ import (
 )
 
 type Server struct {
-	DB          *gorm.DB
-	Worker      *Worker
-	DatasetPath string
+	DB           *gorm.DB
+	Worker       *Worker
+	DatasetPath  string
+	Auth         *auth.Service
+	AuthEnabled  bool
+	CookieSecure bool
 }
 
 func NewServer(db *gorm.DB, worker *Worker, datasetPath string) *Server {
-	return &Server{db, worker, datasetPath}
+	return &Server{
+		DB:          db,
+		Worker:      worker,
+		DatasetPath: datasetPath,
+		Auth:        auth.NewService(db),
+	}
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.health)
+	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("POST /api/ai/check", func(w http.ResponseWriter, r *http.Request) { s.forward(w, r, "/internal/ai/check", nil) })
 	mux.HandleFunc("POST /api/extract", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, false) })
 	mux.HandleFunc("POST /api/knowledge", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, true) })
@@ -44,7 +56,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/datasets/synthea/{id}", s.dataset)
 	mux.HandleFunc("GET /api/datasets/prepared", s.dataset)
 	mux.HandleFunc("GET /api/datasets/prepared/{id}", s.dataset)
-	return mux
+	return s.withAuth(mux)
 }
 func send(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
@@ -102,7 +114,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	if workerErr != nil {
 		status = "degraded"
 	}
-	send(w, 200, map[string]any{"status": status, "database": "postgresql", "orm": "GORM", "ai_available": workerErr == nil, "ai_configured": worker.AIConfigured, "model": worker.Model, "vision_enabled": worker.VisionEnabled, "demo_mode": worker.DemoMode, "ai_required": !worker.DemoMode, "retrieval": "BM25", "reference_chunks": chunks})
+	send(w, 200, map[string]any{"status": status, "database": "postgresql", "orm": "GORM", "ai_available": workerErr == nil, "ai_configured": worker.AIConfigured, "model": worker.Model, "vision_enabled": worker.VisionEnabled, "demo_mode": worker.DemoMode, "ai_required": !worker.DemoMode, "retrieval": "BM25", "reference_chunks": chunks, "auth_enabled": s.AuthEnabled})
 }
 func (s *Server) upload(w http.ResponseWriter, r *http.Request, knowledge bool) {
 	contentType := r.Header.Get("Content-Type")
@@ -300,7 +312,7 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 	}
 
 	base := s.DB.WithContext(r.Context()).Table("claims").
-		Joins("LEFT JOIN LATERAL (SELECT id, created_at, decision, note, related_claim_id FROM reviews WHERE reviews.claim_id = claims.id ORDER BY created_at DESC, id DESC LIMIT 1) AS lr ON true")
+		Joins("LEFT JOIN LATERAL (SELECT id, created_at, decision, note, related_claim_id, reviewer_name FROM reviews WHERE reviews.claim_id = claims.id ORDER BY created_at DESC, id DESC LIMIT 1) AS lr ON true")
 	if priority != "" {
 		base = base.Where("claims.priority = ?", priority)
 	}
@@ -333,10 +345,11 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 		ReviewDecision     *string    `gorm:"column:review_decision"`
 		ReviewNote         *string    `gorm:"column:review_note"`
 		ReviewRelatedClaim *string    `gorm:"column:review_related_claim_id"`
+		ReviewReviewerName *string    `gorm:"column:review_reviewer_name"`
 	}
 
 	query := base.Session(&gorm.Session{}).
-		Select("claims.id, claims.created_at, claims.title, claims.risk_score, claims.priority, claims.ai_status, claims.findings, lr.id AS review_id, lr.created_at AS review_created_at, lr.decision AS review_decision, lr.note AS review_note, lr.related_claim_id AS review_related_claim_id").
+		Select("claims.id, claims.created_at, claims.title, claims.risk_score, claims.priority, claims.ai_status, claims.findings, lr.id AS review_id, lr.created_at AS review_created_at, lr.decision AS review_decision, lr.note AS review_note, lr.related_claim_id AS review_related_claim_id, lr.reviewer_name AS review_reviewer_name").
 		Order(orderClause)
 	if limit > 0 {
 		query = query.Limit(limit)
@@ -373,6 +386,7 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 				Decision:       *row.ReviewDecision,
 				Note:           *row.ReviewNote,
 				RelatedClaimID: row.ReviewRelatedClaim,
+				ReviewerName:   row.ReviewReviewerName,
 			}
 		}
 		result = append(result, summary)
@@ -438,6 +452,12 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	review := Review{ClaimID: claim.ID, CreatedAt: time.Now().UTC(), Decision: input.Decision, Note: input.Note, RelatedClaimID: relatedID}
+	if user, ok := auth.UserFromContext(r.Context()); ok {
+		uid := user.ID
+		uname := user.Name
+		review.ReviewerID = &uid
+		review.ReviewerName = &uname
+	}
 	if err := s.DB.WithContext(r.Context()).Create(&review).Error; err != nil {
 		fail(w, 500, "Could not save the review.")
 		return

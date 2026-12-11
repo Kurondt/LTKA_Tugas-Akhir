@@ -81,6 +81,8 @@ type Review struct {
 	Decision       string    `json:"decision" gorm:"not null;size:32"`
 	Note           string    `json:"note" gorm:"not null"`
 	RelatedClaimID *string   `json:"related_claim_id,omitempty" gorm:"size:32;index"`
+	ReviewerID     *string   `json:"reviewer_id,omitempty" gorm:"size:32;index"`
+	ReviewerName   *string   `json:"reviewer_name,omitempty" gorm:"size:200"`
 }
 type ReviewSummary struct {
 	ID             uint64    `json:"id"`
@@ -88,6 +90,7 @@ type ReviewSummary struct {
 	Decision       string    `json:"decision"`
 	Note           string    `json:"note"`
 	RelatedClaimID *string   `json:"related_claim_id,omitempty"`
+	ReviewerName   *string   `json:"reviewer_name,omitempty"`
 }
 type ClaimSummary struct {
 	ID           string         `json:"id"`

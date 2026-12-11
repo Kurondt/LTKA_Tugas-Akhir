@@ -12,8 +12,9 @@ import (
 )
 
 type Worker struct {
-	BaseURL string
-	Client  *http.Client
+	BaseURL       string
+	Client        *http.Client
+	InternalToken string
 }
 type WorkerError struct {
 	Status int
@@ -22,7 +23,14 @@ type WorkerError struct {
 
 func (e *WorkerError) Error() string { return fmt.Sprintf("AI worker returned HTTP %d", e.Status) }
 func NewWorker(baseURL string) *Worker {
-	return &Worker{strings.TrimRight(baseURL, "/"), &http.Client{Timeout: 5 * time.Minute}}
+	return NewWorkerWithToken(baseURL, "")
+}
+func NewWorkerWithToken(baseURL, internalToken string) *Worker {
+	return &Worker{
+		BaseURL:       strings.TrimRight(baseURL, "/"),
+		Client:        &http.Client{Timeout: 5 * time.Minute},
+		InternalToken: strings.TrimSpace(internalToken),
+	}
 }
 
 func (w *Worker) call(ctx context.Context, method, path, contentType string, body io.Reader, result any) error {
@@ -32,6 +40,9 @@ func (w *Worker) call(ctx context.Context, method, path, contentType string, bod
 	}
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
+	}
+	if w.InternalToken != "" {
+		request.Header.Set("X-Internal-Token", w.InternalToken)
 	}
 	response, err := w.Client.Do(request)
 	if err != nil {

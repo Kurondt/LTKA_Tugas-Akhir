@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"sentinel/backend/internal/api"
+	"sentinel/backend/internal/auth"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -18,6 +20,10 @@ func env(name, fallback string) string {
 		return v
 	}
 	return fallback
+}
+func envBool(name string) bool {
+	v := strings.TrimSpace(strings.ToLower(os.Getenv(name)))
+	return v == "true" || v == "1" || v == "yes"
 }
 func main() {
 	_ = godotenv.Load("../.env", ".env")
@@ -35,7 +41,21 @@ func main() {
 		log.Fatal("Cannot migrate PostgreSQL schema: ", err)
 	}
 	dataset := env("DATASET_PATH", filepath.Join("..", "data", "cms", "cases.json"))
-	handler := api.NewServer(db, api.NewWorker(env("AI_SERVICE_URL", "http://127.0.0.1:8001")), dataset).Handler()
+	worker := api.NewWorkerWithToken(env("AI_SERVICE_URL", "http://127.0.0.1:8001"), os.Getenv("INTERNAL_API_TOKEN"))
+	srv := api.NewServer(db, worker, dataset)
+	srv.AuthEnabled = envBool("AUTH_ENABLED")
+	srv.CookieSecure = envBool("COOKIE_SECURE")
+	if u, p := os.Getenv("BOOTSTRAP_ADMIN_USERNAME"), os.Getenv("BOOTSTRAP_ADMIN_PASSWORD"); u != "" && p != "" {
+		if err := srv.Auth.EnsureUser(context.Background(), u, env("BOOTSTRAP_ADMIN_NAME", "Administrator"), auth.RoleAdmin, p); err != nil {
+			log.Fatal("Cannot bootstrap admin user: ", err)
+		}
+	}
+	if u, p := os.Getenv("BOOTSTRAP_VERIFIER_USERNAME"), os.Getenv("BOOTSTRAP_VERIFIER_PASSWORD"); u != "" && p != "" {
+		if err := srv.Auth.EnsureUser(context.Background(), u, env("BOOTSTRAP_VERIFIER_NAME", "Verifier"), auth.RoleVerifier, p); err != nil {
+			log.Fatal("Cannot bootstrap verifier user: ", err)
+		}
+	}
+	handler := srv.Handler()
 	server := &http.Server{Addr: env("HTTP_ADDR", "127.0.0.1:8080"), Handler: handler, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, WriteTimeout: 6 * time.Minute, IdleTimeout: 60 * time.Second}
 	stopped := make(chan os.Signal, 1)
 	signal.Notify(stopped, os.Interrupt, syscall.SIGTERM)

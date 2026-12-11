@@ -1,9 +1,10 @@
 """Stateless AI worker. Application data is owned by the Go API and PostgreSQL."""
 
+import hmac
 import json
 from typing import Annotated
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
@@ -32,6 +33,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     model = ModelClient(settings)
     app = FastAPI(title="Sentinel AI worker", version="0.2.0")
     app.state.model = model
+
+    @app.middleware("http")
+    async def verify_internal_token(request: Request, call_next):
+        expected = settings.internal_api_token.strip()
+        if (
+            expected
+            and request.url.path.startswith("/internal/")
+            and request.url.path != "/internal/health"
+        ):
+            provided = request.headers.get("X-Internal-Token", "")
+            if not hmac.compare_digest(provided, expected):
+                return JSONResponse(
+                    status_code=401, content={"detail": "Unauthorized internal request."}
+                )
+        return await call_next(request)
 
     @app.exception_handler(ModelError)
     async def model_error(request, exc):
