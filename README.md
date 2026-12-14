@@ -33,7 +33,7 @@ Duplicate matching ignores unusable punctuation-only identifiers. Known, conflic
 
 | Feature               | What it provides                                                                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Document extraction   | Structured claim fields from text documents and PDFs, with vision OCR for scanned PDFs and images when enabled.          |
+| Document extraction   | Structured claim fields from PDFs, with vision OCR for scanned pages when enabled.                                       |
 | Administrative checks | Cross-document identity, service date, currency, billing total, and line item consistency checks.                        |
 | Historical comparison | Duplicate indicators and unusually high amounts compared with claims sharing the same diagnosis, provider, and currency. |
 | AI-assisted review    | Diagnosis and procedure findings grounded in claim documents and uploaded guidelines or policies.                        |
@@ -42,15 +42,23 @@ Duplicate matching ignores unusable punctuation-only identifiers. Known, conflic
 
 ## Review workflow
 
-1. **Add references.** Upload relevant clinical guidelines or claim policies to **Knowledge base** and select **Index references**.
+1. **Add references.** Upload relevant clinical guidelines or claim policies to **Knowledge base** and select **Index references**. **View content** opens the stored PDF and its indexed text. Older text-only references need to be uploaded again to enable PDF preview.
 2. **Create a claim.** Open **Claim review** and choose **New claim**. Upload the documents belonging to one claim.
 3. **Extract and check fields.** Select **Extract documents**, then review the structured data. Correct names, dates, diagnosis and procedure fields, amounts, and currency before continuing.
 4. **Analyze the claim.** Select **Analyze claim** to run administrative checks, compare claim history, and request reference-grounded AI findings.
 5. **Inspect the evidence.** Review the priority, findings, warnings, and quoted sources. Save reviewer notes with the report.
 
+Before the first claim, the workspace shows an introduction and an **Upload first claim** button. Saved claims appear in a table in the main workspace, with search, sorting, priority and review-status filters, and numbered pagination. The sidebar contains workspace navigation. Use **Back to claims**, **Claim review**, or the Sentinel logo to return to the claim home. Results open only when you select a claim or finish a new analysis. Review-note drafts are retained while navigating. **Delete claim** removes the selected claim after confirmation. **Delete all claims** requires typing `DELETE` and includes claims outside the current filters and pagination. Deletion also removes attached PDFs and reviewer notes; shared references remain. Existing reports retain their saved evidence snapshots.
+
+When `AUTH_ENABLED=true`, verifiers access their own claims and admins access all claims. The same policy protects PDF previews, reviews, claim chat, and history retrieval. Unowned records from before authentication are admin-only. Each staged upload can be used only by its uploader. Claim PDF endpoints use opaque file IDs and verify the claim/file relationship. Reference PDF endpoints also use opaque IDs; filename-based PDF URLs are rejected. The reference library remains shared between signed-in users. With authentication disabled, the app remains a shared workspace without user isolation.
+
+Action results and validation errors appear as dismissible toasts without moving the page. Success and information toasts close after 5 seconds; errors close after 8 seconds. White toast cards use a colored left border and smooth entrance and exit animations. Timers pause while a toast is hovered or focused. Requests do not show a processing toast. Analysis warnings remain attached to the saved report.
+
+The indexed reference table displays ten files per page and filters across the full collection. Numbered page buttons show the current page; select an ellipsis to enter a whole page number within the displayed range. This display pagination does not restrict RAG retrieval. Admins can use **Delete all** and type `DELETE` in the confirmation dialog to remove all indexed references and their stored PDFs, including files outside the current page or filter. Saved claim reports retain their reference snapshots.
+
 ### Supported documents
 
-Sentinel accepts text PDFs, UTF-8 TXT/MD, PNG, and JPG. Scanned documents require an image-capable model and vision OCR enabled.
+Sentinel accepts searchable and scanned PDFs for both claims and knowledge-base references. Other upload formats are rejected. Scanned pages require an image-capable model and vision OCR enabled.
 
 | Limit           | Value                      |
 | --------------- | -------------------------- |
@@ -79,9 +87,9 @@ flowchart LR
     Validation --> Report
 ```
 
-References are split into overlapping chunks and ranked with BM25. Retrieved text retains its filename and page metadata. Model findings must contain verbatim evidence from claim documents and retrieved references; unknown source IDs and unsupported quotations are rejected.
+References are split into overlapping chunks at paragraph, sentence, or word boundaries and ranked with BM25. Retrieval balances candidates across clinical documents and limits the model context to eight reference chunks and 12,000 reference characters. Retrieved text retains its filename and page metadata. Model findings must contain verbatim evidence from claim documents and retrieved references; unknown source IDs and unsupported quotations are rejected. Reference IDs are unique and cannot use reserved document IDs. Clinical responses exceeding ten findings, truncated model responses, and claim/reference contexts above 120,000 characters fail explicitly. No source text is silently truncated to fit the budget. These checks validate source quotations, not the medical interpretation of those quotations.
 
-The main analysis mode requires a configured model and relevant references. Provider failures or unverifiable findings return errors rather than saving a rules-only result as completed AI analysis. Sentinel intentionally excludes conversational chat UI features; AI assistance is scoped strictly to structured extraction, OCR, and evidence-backed anomaly review.
+Reports distinguish supported findings, no supported findings, and insufficient evidence for individual clinical documents. Identity, date, duplicate, and billing steps also distinguish unavailable comparisons from checks with no indicators. Missing comparison data does not generate a green checked status; older reports without recorded verification metadata show **Not recorded**. An empty findings list does not establish clinical validity. The main analysis mode requires a configured model and relevant references. Provider failures or unverifiable findings return errors rather than saving a rules-only result as completed AI analysis. Sentinel intentionally excludes conversational chat UI features; AI assistance is scoped strictly to structured extraction, OCR, and evidence-backed anomaly review.
 
 ### Review priorities
 
@@ -120,26 +128,15 @@ Start the application:
 docker compose up --build
 ```
 
-Open **http://127.0.0.1:3000** and select **Test AI connection** to verify the configured model with an inference request.
+Open **http://127.0.0.1:3000**. The sidebar shows AI service availability and configuration status, refreshed every minute while the app is visible and when you return to the window. These checks do not call the model or consume inference quota; model access is checked during extraction and analysis.
 
-Use an image-capable model and set `VISION_ENABLED=true` for scanned PDFs and images. If the provider does not support `response_format=json_object`, set `LLM_JSON_MODE=false`; response schema validation still applies. Apply environment changes with `docker compose up -d`.
+Use an image-capable model and set `VISION_ENABLED=true` for scanned PDFs. If the provider does not support `response_format=json_object`, set `LLM_JSON_MODE=false`; response schema validation still applies. Apply environment changes with `docker compose up -d`.
 
-### Synthetic examples
+### PDF submission
 
-Select **New claim > Load synthetic example** to populate a claim with generated documents. For an explicit rules-only demonstration without model access, set `DEMO_MODE=true`. AI findings still require a configured model and relevant references.
+Upload current claim documents as PDFs and index PDF references in the knowledge base. Original claim PDFs are retained by the default file storage volume; `STORAGE_DRIVER=obs` selects object storage. Reviewer corrections apply to extracted fields; original filenames and source transcripts remain read-only in the editor. There is no CSV importer, prepared-dataset API, manual blank-document creation, or JSON/demo fixture loader in the application. Scanned pages are OCR-processed within their PDF container.
 
-Sentinel supports the public [CMS Medicare DE-SynPUF inpatient sample](https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-claims-synthetic-public-use-files/cms-2008-2010-data-entrepreneurs-synthetic-public-use-file-de-synpuf/de10-sample-1). With Python 3.11+ and uv installed, run:
-
-```powershell
-uv run --locked python -m scripts.prepare_cms --download --limit 40
-uv run --locked python -m scripts.verify_dataset
-```
-
-This downloads a checksum-pinned public archive with 66,773 synthetic inpatient rows from 2008–2010 and prepares 160 cases from 40 distinct beneficiaries: baseline, identity mismatch, amount mismatch, and date-order variants. In **New claim**, select **Load prepared dataset**, choose a case, review its fields, and select **Analyze claim**. `DATASET_PATH` selects the prepared file; the default is `data/cms/cases.json` in Compose.
-
-Documents are derived fixtures, not original medical records. USD and ICD-9-CM codes, including leading zeros, are preserved. The amount represents `CLM_PMT_AMT` (claim payment), not billed charges; missing names, procedures, and invoice originals are not invented. Labels describe injected administrative changes, not verified fraud or medical appropriateness. CMS documents the data's intended use and limitations in its [user manual](https://www.cms.gov/research-statistics-data-and-systems/downloadable-public-use-files/synpufs/downloads/synpuf_dug.pdf). The importer records source URLs, checksum, provenance, and patient-disjoint development/test partitions. Downloaded data and reports are excluded from Git.
-
-The Synthea encounter adapter remains available with `uv run --locked python -m scripts.prepare_synthea --download --limit 20`. Set `DATASET_PATH` to its `cases.json` to use that source instead.
+PDF uploads process up to three files concurrently. Scanned pages also use bounded parallel OCR, while the worker caps concurrent model requests at `PROCESSING_CONCURRENCY` across requests. The default is `3`; set it to `1` for providers that require serial requests. Results retain file and page order, and a failed batch cancels remaining asynchronous work. Searchable pages use their embedded text without OCR. Extraction still requires model inference, so provider response time affects latency. Apply configuration changes by recreating the AI service.
 
 ## Evaluation
 
@@ -162,7 +159,24 @@ uv run --locked python -m scripts.prepare_pdf_cases
 uv run --locked python -m scripts.benchmark_pdf --live --variant both --concurrency 2
 ```
 
-The prepared dataset is under `data/pdf-medical-reports/v1/`. `text/reports/` contains searchable PDFs; `scan/reports/` contains image-only PDFs without a hidden text layer. Each variant also has a `references/` directory. The 88 PDFs cover 20 authored scenarios: 24 current reports, 16 historical reports, and four references per variant. `manifest.json` maps cases to files, SHA-256 checksums, expected fields, transcripts, and labels. Generated data stays outside Git and is reproducible from the versioned source suite. Existing datasets and evaluation reports are never overwritten; use `--output` to prepare a new directory or report.
+The prepared dataset is under `data/pdf-medical-reports/v2/`. `text/reports/` contains searchable PDFs; `scan/reports/` contains image-only PDFs without a hidden text layer. Each variant also has a `references/` directory. The 88 PDFs cover 20 authored scenarios: 24 current reports, 16 historical reports, and four references per variant. `manifest.json` maps cases to files, SHA-256 checksums, expected fields, transcripts, and labels. Generated data stays outside Git and is reproducible from the versioned source suite. Existing datasets and evaluation reports are never overwritten; use `--output` to prepare a new directory or report.
+
+Version 2 uses a medical document layout with facility letterhead, patient identification, encounter details, clinical summary, billing fields, and page numbering. Medical reports and billing statements have distinct titles. PDF pages use ordinary record presentation without mock-data banners; synthetic provenance remains explicit in the manifest and source suite. No clinician signature, vital signs, or absent source fields are fabricated. The authored source is [`benchmarks/medical-reports-v2.json`](benchmarks/medical-reports-v2.json); earlier version 1 datasets remain readable. Identities and clinical vocabulary differ from version 1, so its model accuracy results do not apply to version 2. The coverage policies are evaluation criteria, not validated medical standards or expert labels.
+
+The expanded development suite in [`benchmarks/medical-reports-v3.json`](benchmarks/medical-reports-v3.json) adds 32 cases: 20 transformed scenarios and 12 new scenarios covering complete three-document bundles, combined anomalies, currency conflicts, invoice formatting, document replay without billing amounts, and exact outlier thresholds. It produces 152 PDFs: 43 current reports, 29 historical reports, and four references in each of the two PDF variants. Labels are fixed before inference; two clinical cases remain explicitly unlabeled because their reference does not establish a determination. Template variants are correlated regression cases, not an independent clinical test set.
+
+```powershell
+uv run --locked python -m scripts.prepare_pdf_cases --suite benchmarks/medical-reports-v3.json --output data/pdf-medical-reports/v3
+uv run --locked python -m scripts.benchmark_pdf --live --dataset data/pdf-medical-reports/v3/manifest.json --variant both --concurrency 2
+```
+
+The [15 December 2026 live evaluation](benchmarks/pdf-medical-reports-v3-results-20261215.md) records 62 completed attempts out of 64, with two model/provider errors retained in the results. It reports per-family detection, false positives, extraction, retrieval, and failed attempts separately.
+
+For manual upload checks, index the four files in `text/references/`, then use `text/reports/report-018.pdf` for a diagnosis/procedure coverage conflict, or upload `report-022.pdf` and `report-023.pdf` together for an identity conflict. Submit `report-005.pdf` twice as separate claims to exercise duplicate history. Equivalent image-only files are under `scan/`. Existing application history can introduce additional findings.
+
+The renderer uses [ReportLab tables and flowables](https://docs.reportlab.com/reportlab/userguide/ch7_tables/). [WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html) is an alternative for HTML/CSS templates; [OpenEMR](https://community.open-emr.org/t/how-to-print-clinical-notes/23155) can print encounter notes from an EHR workflow. Neither is required by Sentinel. Public template structure can be studied through the [Royal Children's Hospital medical report format](https://www.rch.org.au/uploadedFiles/Main/Content/vfpms/medical-report-format.pdf); no institution's branding, signature, or report content is copied.
+
+For broader document variation, the [John Snow Labs PDF de-identification dataset](https://github.com/JohnSnowLabs/pdf-deid-dataset) provides generated medical-style PDFs with different layouts and noise levels; its PHI labels are not labels for Sentinel's three anomaly families. It is a candidate source, not bundled or evaluated here. For real records, [MIMIC-IV-Note](https://physionet.org/content/mimic-iv-note/2.2/) provides deidentified clinical text with credentialed access, required training, and a data use agreement, rather than original hospital PDFs. The open [MIMIC-IV demo](https://physionet.org/content/mimic-iv-demo/2.2/) contains 100 patients and excludes free-text notes. Converting those tables into PDFs would create derived documents, not original scans.
 
 | Anomaly family                              | Positive scenarios per PDF variant | Negative controls | Unknown labels |
 | ------------------------------------------- | ---------------------------------- | ----------------- | -------------- |
@@ -174,7 +188,16 @@ The benchmark uploads PDF bytes to the production AI-worker routes. References p
 
 Vision is enabled only for the benchmark's scan process; the configured model must support image inputs. For scan uploads in the application, set `VISION_ENABLED=true` and restart the AI worker. The existing text/JSON benchmark remains available for component comparisons. The PDF benchmark covers ingestion, OCR, extraction, reference indexing, retrieval, and all three anomaly families through the AI worker; it does not exercise browser or Go/PostgreSQL persistence.
 
-These are explicitly synthetic medical-report layouts using fictional conditions and reference policies from `benchmarks/anomalies-v1.json`. They are functional evaluation fixtures, not original hospital records, expert clinical labels, or verified fraud. Clean raster PDFs do not represent the full range of hospital scan quality. CI tests all 20 scenarios in both variants with a simulated provider and publishes the `pdf-medical-report-fixtures` artifact without consuming model API quota.
+These are synthetic medical-report layouts with authored coverage policies from `benchmarks/medical-reports-v2.json`. They are functional evaluation fixtures, not original hospital records, expert clinical labels, or verified fraud. Clean raster PDFs do not represent the full range of hospital scan quality. CI tests all 20 scenarios in both variants with a simulated provider and publishes the `pdf-medical-report-fixtures` artifact without consuming model API quota.
+
+The December 12, 2026 live run with DeepSeek V4.1 Flash completed 20/20 searchable-PDF cases and 19/20 scan cases. Detection agreed with all known labels on completed cases. The scan case combining all three families failed during model analysis with `model_http_error`; it remains an unsuccessful attempt and was not retried or removed. Strict positive detection counts were:
+
+| PDF input  | Duplicate | Diagnosis/procedure | Data anomalies |
+| ---------- | --------- | ------------------- | -------------- |
+| Searchable | 3/3       | 3/3                 | 7/7            |
+| Scan       | 2/3       | 2/3                 | 6/7            |
+
+Each variant matched 287/288 current extraction fields and 192/192 historical fields. The current-field mismatch was a patient name in the name-normalization control; reviewer field verification remains necessary. The report is `data/benchmarks/pdf-medical-reports-v2-rag-20261212.json`. These are development-fixture results, not estimates of accuracy on real medical records.
 
 ### Unified claim anomaly benchmark
 
@@ -194,7 +217,6 @@ The separate `benchmarks/duplicate-controls-v1.json` suite contains 16 authored 
 
 ```powershell
 uv run --locked python -m scripts.benchmark_anomalies --live --suite benchmarks/duplicate-controls-v1.json --input-mode raw --concurrency 2
-uv run --locked python -m scripts.benchmark_anomalies --live --suite data/mimic/anomalies.json --split development --input-mode raw --concurrency 2
 ```
 
 AI worker errors expose a fixed machine-readable `code` alongside the existing review message. Reports retain that code per endpoint request and aggregate `errors_by_code`: schema rejection, date verification, currency verification, provider HTTP failure, timeout, connection failure, or unreadable response. They do not retain upstream response bodies, rejected field values, or input text. These diagnostics identify future failure categories without treating failed extraction as a detected anomaly.
@@ -203,31 +225,9 @@ The first raw duplicate-control run with DeepSeek v4.1 Flash completed 16/16 sce
 
 The first diagnostic run on the six MIMIC development variants completed 6/6 with 96/96 exact field matches. This single-patient development result did not reproduce the three extraction failures in the earlier test-partition baseline. Their original causes remain unconfirmed because the older report retained HTTP status only. The baseline remains unchanged; this diagnostic run is not a replacement test score or evidence of clinical accuracy.
 
-### Real hospital records and official policy scenarios
+### Official policy scenarios
 
-The open [MIMIC-IV Clinical Database Demo v2.2](https://physionet.org/content/mimic-iv-demo/2.2/) contains deidentified records from 100 real hospital patients, without free-text notes. Sentinel downloads only the required admission, diagnosis, procedure, and terminology tables with pinned SHA-256 checksums. The adapter preserves ICD versions, leading zeros, and shifted source dates. It creates derived structured extracts, not original claim forms or scans. Missing patient names, invoice numbers, financial amounts, and billing providers remain absent; `XXX` denotes no source currency.
-
-```powershell
-uv run --locked python -m scripts.prepare_mimic --download --patients 8
-uv run --locked python -m scripts.benchmark_anomalies --live --suite data/mimic/anomalies.json --split test --limit 12 --input-mode both --concurrency 2
-```
-
-Preparation produces six variants per selected patient: unmodified, matching-document control, replay into fixture history, distinct-history control, participant-ID conflict, and date-order mutation. Only controlled administrative indicators receive labels. Original-record anomaly status and diagnosis/procedure appropriateness remain unknown. History is constructed evaluation context, not observed claim submission history. Patient groups and distinct-history controls remain within their assigned partition. The registration field maps to hospital admission day solely for chronological checks; shifted dates are not calendar dates for policy adjudication.
-
-Contains information from MIMIC-IV Clinical Database Demo v2.2, made available under the [Open Database License v1.0](https://physionet.org/content/mimic-iv-demo/view-license/2.2/). Source: Johnson et al. (2023), PhysioNet, [DOI: 10.13026/dp1f-ex47](https://doi.org/10.13026/dp1f-ex47). Source and derived databases retain ODbL separately from Sentinel's AGPL code. Notices stay with ignored downloaded data; the published adapter provides the derivation method. Credentialed/full MIMIC data is not downloaded by these commands.
-
-For diagnosis/procedure reference conflicts, the separate policy suite uses actual CMS NCD pages and eight authored claim-shaped scenarios:
-
-```powershell
-uv run --locked python -m scripts.prepare_policy_claims --download
-uv run --locked python -m scripts.benchmark_anomalies --live --suite data/clinical-sources/claim-anomalies.json --input-mode both --concurrency 2
-```
-
-These labels mean conflict with the supplied US Medicare policy snapshot, not expert clinical inappropriateness or adjudicated real claims. The model explains explicit policy exclusions as coverage concerns; code dictionaries alone are insufficient to establish a clinical mismatch. This suite is evaluated separately from real MIMIC records, whose clinical labels remain unknown. Neither source supplies verified fraud labels for all three anomaly families.
-
-Use `--format png`, `--format jpeg`, or `--format pdf` with raw mode to test generated document pages through OCR, extraction, and anomaly analysis. Vision is enabled for that benchmark process only. These pages are rendered from source extracts and are not original hospital scans. Reports retain OCR word error rate on observed transcripts plus downstream errors. Endpoint token usage records the last inference per request, so image OCR plus extraction usage is incomplete and must not be interpreted as total cost.
-
-The [CMS CERT public-use dataset](https://data.cms.gov/provider-compliance/fee-for-service-error-rate-improper-payment/medicare-fee-for-service-comprehensive-error-rate-testing) is another relevant real-claim source with independent payment review decisions. Its public fields do not supply complete diagnosis context, patient identity, and original documents for all three checks. Direct catalog/data access returned HTTP 403 during this integration, so CERT records are not ingested or reported as evaluated. Improper-payment decisions must not be relabeled as fraud or diagnosis/procedure mismatch labels.
+`uv run --locked python -m scripts.prepare_policy_claims --download` prepares separate claim-shaped scenarios against official CMS National Coverage Determination PDF snapshots. These are authored coverage conflicts, not expert clinical or fraud labels. Use the PDF benchmark for the complete current-document, historical-document, and reference-upload pipeline.
 
 ### Focused diagnosis and procedure benchmark
 
@@ -242,16 +242,6 @@ uv run --locked python -m scripts.benchmark_ai --live --repeats 2 --concurrency 
 The command consumes provider quota and writes a report to `data/benchmarks/latest.json`. Reports include extraction field accuracy, retrieval recall@5, detection precision/recall/F1, errors, evidence-validation failures, latency, and provider-reported token usage. Each report records the model, code revision, and benchmark checksum. Optional cost estimates use supplied base token rates and do not represent actual subscription charges.
 
 The cases use fictional policies. Results measure performance on these synthetic fixtures; they do not establish clinical correctness, BPJS claim accuracy, or OCR accuracy. Repeated cases help assess variation but are not independent samples. See [Live AI benchmark](CONTRIBUTING.md#live-ai-benchmark) for configuration and interpretation.
-
-### Data anomaly and extraction benchmark
-
-To measure AI extraction and administrative consistency on the CMS-derived test partition, run:
-
-```powershell
-uv run --locked python -m scripts.benchmark_dataset --live --limit 8
-```
-
-Use `--format png`, `--format jpeg`, or `--format pdf` to also measure OCR on generated raster pages with an image-capable model. This enables vision for that benchmark process only. Reports include exact field matches, administrative rule-set accuracy, errors, OCR word error rate where applicable, latency, and tokens. These tests do not measure clinical/RAG accuracy or performance on original hospital scans. Results are saved to `data/benchmarks/cms-latest.json`; choose a separate `--output` file for each format.
 
 ### Supporting evidence-reading and OCR benchmarks
 
@@ -288,7 +278,7 @@ Extraction verifies explicit English `Service date` and `Registration date` labe
 | Python + FastAPI     | Model API integration, extraction, OCR, BM25 retrieval, and rule evaluation.      |
 | PostgreSQL           | Claims, extracted text, structured reports, reference chunks, and review records. |
 
-The frontend communicates with the Go API. Go manages persistence and calls the Python AI service for processing. Provider credentials remain on the server. Reports retain findings, reference snapshots, model ID, timestamps, and warnings; original uploaded files are not persisted by the application.
+The frontend communicates with the Go API. Go manages persistence and calls the Python AI service for processing. Provider credentials remain on the server. Reports retain findings, reference snapshots, model ID, timestamps, and warnings. Original claim PDFs are retained in the default file storage volume or configured object storage and can be previewed alongside the report.
 
 ## Contributing
 

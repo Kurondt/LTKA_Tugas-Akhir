@@ -97,41 +97,18 @@ Without `TEST_DATABASE_URL`, database tests are skipped. The process smoke check
 For dataset preparation changes, prepare the fixtures and run:
 
 ```powershell
-uv run python -m scripts.verify_synthea
-uv run python -m scripts.prepare_cms --download --limit 40
-uv run python -m scripts.verify_dataset
+uv run --locked pytest tests/test_pdf_benchmark.py
 ```
 
 For container changes, validate and build the stack with Docker; CI also runs Hadolint and routed frontend/API HTTP checks. State any checks you could not run instead of reporting them as passed.
 
 ## Live AI benchmark
 
-Run the versioned synthetic extraction and RAG evaluation with an explicitly configured provider:
-
-```powershell
-uv run --locked python -m scripts.benchmark_ai --live --concurrency 2
-```
-
-This consumes provider quota. `DEMO_MODE` must be false. The default suite, `benchmarks/claims-v1.json`, contains four mismatches, six consistent cases, and two insufficient-evidence cases with authored labels and fictional policies. Labels never enter model messages. Do not tune prompts against the reported cases and present the same cases as an independent test set. New clinical claims require a separate, appropriately reviewed dataset.
-
-The ignored report at `data/benchmarks/latest.json` records the suite hash, code revision, dirty-worktree status, model, extraction field matches, retrieval recall@5, detection precision/recall/F1, insufficient-evidence findings, errors, latency, and provider-reported tokens. API or evidence-validation failures reduce completion and strict accuracy; they are never counted as clean claims. Accepted quotation counts follow validation and do not establish clinical correctness or raw citation precision. This text benchmark does not measure OCR accuracy.
-
-Use `--repeats 2` to assess variation; repeated cases are not independent samples. Provide both `--input-usd-per-million` and `--output-usd-per-million` only when a base list-price estimate is useful. Without rates or complete token usage, cost remains null. Estimates exclude subscription charges, cache discounts, and time/region multipliers, and do not represent an OpenCode Go invoice. Reports exclude keys, raw source text, model responses, and provider error bodies.
-
-For extraction, administrative checks, and OCR on public CMS-derived fixtures:
-
-```powershell
-uv run --locked python -m scripts.benchmark_dataset --live --split test --limit 8 --output data/benchmarks/cms-text.json
-uv run --locked python -m scripts.benchmark_dataset --live --split test --limit 4 --format png --output data/benchmarks/cms-png.json
-```
-
-`jpeg` and `pdf` formats also exercise image ingestion and raster PDF OCR. The benchmark enables vision only in its process; the configured model must support images. It calls the same document reader and model extractor used for uploads, then evaluates administrative rules on extracted fields. Expected fields and mutation labels never enter model messages. Keep all variants of a beneficiary within one partition. Partitioning does not make generated documents representative of real scans or provide clinician-reviewed labels.
-
-Reports record dataset/source checksums, source metadata, code revision, model, format, partition, errors, field exact-match rate, exact administrative rule-set accuracy per attempt, OCR word error rate (whitespace normalized only), latency, and observed tokens. In `cms-evaluation-v2`, failed and unattempted fields remain in extraction denominators, and populated-field accuracy is separate from empty-field matches. Missing-field hallucination rates use observed predictions only; an error is never counted as successful abstention. OCR metrics cover successfully transcribed pages. Preserve earlier reports: their extraction denominator differs after failures. The benchmark makes no clinical, fraud, or BPJS accuracy claim. CMS payment fields must not be reinterpreted as billed charges, ICD-9-CM must not be relabeled ICD-10, and missing source descriptions must remain missing. Source data is public-use CMS material and is not relicensed as Sentinel code. The downloader rejects changed upstream checksums until the new artifact has been reviewed.
+Prepare PDF cases with `uv run --locked python -m scripts.prepare_pdf_cases`, then run `uv run --locked python -m scripts.benchmark_pdf --live --variant both --concurrency 2`. Existing datasets and reports are immutable; use a new output directory when preparing another version. All current reports, historical reports, and knowledge-base references are actual PDF uploads. CSV dataset importers and application fixture-loading routes have been removed.
 
 ## Claim anomaly evaluation
 
-For PDF input evaluation, run `uv run --locked python -m scripts.prepare_pdf_cases`, then `uv run --locked python -m scripts.benchmark_pdf --live --variant both --concurrency 2`. The prepared manifest and PDF bytes are verified before provider calls. Paths must stay inside the dataset, hashes must match, and scan variants must contain images with no extractable text. The renderer uses neutral filenames, with no anomaly label or case rationale in the PDF content. Fixture fields and fictional source policies are unchanged from the authored contract. Both input formats share cases and must not be pooled as independent observations.
+For PDF input evaluation, run `uv run --locked python -m scripts.prepare_pdf_cases`, then `uv run --locked python -m scripts.benchmark_pdf --live --variant both --concurrency 2`. Version 2 is generated from `benchmarks/medical-reports-v2.json` into `data/pdf-medical-reports/v2/`; earlier datasets are preserved. The prepared manifest and PDF bytes are verified before provider calls. Paths must stay inside the dataset, hashes must match, and scan variants must contain images with no extractable text. The renderer uses neutral filenames, with no anomaly label or case rationale in the PDF content. Operational-looking PDF pages omit mock-data banners; the manifest and source suite explicitly retain synthetic provenance. Source fields are reproduced without inventing clinician authorization or missing clinical details. Coverage policies remain authored evaluation criteria, not expert clinical judgments. Do not attribute version 1 live results to version 2's changed vocabulary and layout. Both input formats share cases and must not be pooled as independent observations.
 
 All current reports, historical reports, and references are uploaded as PDF. Never replace a failed historical extraction with gold fields or a failed reference upload with gold text. PDF reports use `pdf-anomalies-v1`: current and historical exact field matches have separate denominators, failed/unattempted fields count as incorrect, and reference preparation failures are retained separately. Detection metrics remain separate by anomaly family and rule/model/combined origin. A successful PDF upload is not proof of correct extraction or anomaly detection. Existing reports are immutable. API keys, internal tokens, raw source text, rejected field values, and upstream bodies must not enter reports.
 
@@ -153,8 +130,6 @@ The CLI requires `--live`, rejects demo mode and missing model configuration, li
 
 A unified independently labeled claim benchmark across all three families remains pending. Keep that gap explicit rather than substituting public QA, synthetic functional outcomes, or transcription labels for expert claim judgments.
 
-`scripts.prepare_mimic --download --patients 8` prepares source-pinned open MIMIC-IV Demo v2.2 tables under `data/mimic/`, retaining the README and ODbL notice. It joins diagnosis/procedure codes to same-version terminology and selects one eligible admission per patient deterministically. Source tables are real; record extracts and negative controls are authored transformations, and replay/identity/date changes are controlled mutations. There are no source expert anomaly labels. The admission day is a registration proxy, not a claim eligibility date; procedure chart day becomes service day. Missing financial/provider/name fields remain absent. Do not merge shifted absolute calendars across patients or apply the 2026 CMS snapshot to MIMIC dates. Source patient IDs determine partitions, and distinct-history fixtures stay within a partition. Use `--split test --limit 12` for a deterministic prefix containing two selected test patients and all six variants each; correlated variants and repeated modes are not independent clinical observations.
-
 `scripts.prepare_policy_claims` builds a separate suite from `benchmarks/policy-claims-v1.json` and checksum-pinned CMS source pages. Its five conflict, two supported, and one unknown scenario labels are authored policy-review expectations, not judgments on real MIMIC patients. Keep reports separate by suite and label origin. Policy coverage and clinical appropriateness must remain distinct in model explanations. Independent expert claim labels and representative natural duplicate/resubmission outcomes remain pending.
 
 `scripts.benchmark_anomalies --format png --input-mode raw` renders source text to images and uses the production image ingestion, OCR, extraction, and analysis routes. JPEG and raster PDF are also supported. OCR metrics cover observed transcripts; failed requests remain errors. Do not describe these as original hospital scans or compare only successful pages without their completion counts. In these requests, usage reflects only the final model inference retained by the worker, so it does not fully measure OCR-plus-extraction tokens. A matching transcript fallback in duplicate detection requires participant/date agreement and at least 80 characters of identical text after whitespace normalization; it does not perform fuzzy duplicate matching or prove fraudulent intent.
@@ -173,7 +148,7 @@ Use `scripts.prepare_evidence pubmedqa --download` and `scripts.prepare_evidence
 
 Evidence metrics version `evidence-evaluation-v2` separates retrieval observation coverage from gold-source recall among observed responses. A worker/provider error leaves retrieval unobserved because the route returns no reference list. Such errors still reduce per-attempt answer accuracy and source availability. When correcting report arithmetic, preserve the original report and predictions; write a separate scored copy with the original file hash, scoring revision, and metrics version. Do not repeat model calls to replace unfavorable results.
 
-CMS policy cases in `benchmarks/cms-policy-v1.json` are developer-authored reading checks with source-page references, not clinician labels or claim adjudications. The pinned manual snapshot is issued May 28, 2026. Individual NCD effective dates and jurisdiction still apply. Do not use it to retroactively adjudicate the 2008–2010 synthetic records. Exported source-page text is available for explicit knowledge-base upload; preparing a benchmark does not silently change the application's reference collection.
+CMS policy cases in `benchmarks/cms-policy-v1.json` are developer-authored reading checks with source-page references, not clinician labels or claim adjudications. The pinned manual snapshot is issued May 28, 2026. Individual NCD effective dates and jurisdiction still apply. Do not use it to retroactively adjudicate the 2008–2010 synthetic records. Exported source-page PDFs are available for explicit knowledge-base upload; preparing a benchmark does not silently change the application's reference collection.
 
 `scripts.benchmark_clinocr --download --live --limit 12` downloads the checksum-pinned 119 MB ClinOCR-Bench v1.0 archive and evaluates the production document reader. The upstream 328 evaluation items exclude example transcriptions; no example or gold transcript enters OCR input. Selection balances normal, handwriting, poor, rotated, tables, and mixed artifacts. Upstream template-aware roles do not constitute a new template-disjoint split. WER preserves case/punctuation and normalizes whitespace only; table reading order and formatting can increase it above 1. WER covers completed items, and failures remain visible. Numeric-token recall is a lexical multiset metric over all attempts, not clinical field correctness. Report per-subset counts and avoid conclusions from one or two scans per subset. Source forms are synthetic with author-reported human-audited transcripts, not genuine hospital scans. The upstream MIT notice is retained in the archive.
 
