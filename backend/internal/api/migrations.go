@@ -79,6 +79,28 @@ var migrations = []sqlMigration{
 			return nil
 		},
 	},
+	{
+		version: "004_reference_file_public_ids",
+		run: func(tx *gorm.DB) error {
+			if err := lockKnowledgeCollection(tx, true); err != nil {
+				return err
+			}
+			var files []ReferenceFile
+			if err := tx.Where("public_id IS NULL OR public_id = ''").Find(&files).Error; err != nil {
+				return err
+			}
+			for _, file := range files {
+				id, err := newHexID()
+				if err != nil {
+					return err
+				}
+				if err := tx.Model(&ReferenceFile{}).Where("filename = ?", file.Filename).Update("public_id", id).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	},
 }
 
 func applyMigrations(db *gorm.DB) error {

@@ -59,8 +59,8 @@ Controlled by `AUTH_ENABLED=true|false` (default `false` for local development).
 
 | Role       | Permissions                                                          |
 | ---------- | -------------------------------------------------------------------- |
-| `verifier` | Full access to claims, extraction, reviews, file previews, read KB   |
-| `admin`    | All `verifier` permissions plus `POST` and `DELETE /api/knowledge/*` |
+| `verifier` | Own claims, own staged uploads, reviews and previews; read shared KB |
+| `admin`    | All claims, plus reference upload/deletion                           |
 
 ### `POST /api/auth/login` (Public)
 
@@ -95,7 +95,7 @@ Revokes the current session in PostgreSQL and clears the session cookie.
 
 ### `POST /api/extract`
 
-Accepts `multipart/form-data` with field `files` (1–10 files, max 10 MB each; `.pdf`, `.txt`, `.md`, `.png`, `.jpg`, `.jpeg`).
+Accepts `multipart/form-data` with field `files` (1–10 files, max 10 MB each; `.pdf` only).
 
 - When `STORAGE_DRIVER` is `local` or `obs`, files are persisted under a staging key before calling the AI worker (`/internal/extract`). If extraction fails, staged objects and DB metadata are cleaned up automatically.
 - **200 OK**:
@@ -139,14 +139,14 @@ Pre-filters candidate historical claims (via `claim_lookup_keys`) and relevant r
 
 Returns a JSON array of `ClaimSummary` items (backward-compatible with existing frontend) and sets the `X-Total-Count` header with the total matching count before pagination.
 
-| Query Param     | Allowed Values                                                       | Default        |
-| --------------- | -------------------------------------------------------------------- | -------------- |
-| `sort`          | `created_desc`, `score_desc`, `priority_desc`                        | `created_desc` |
-| `priority`      | `high`, `medium`, `low`                                              | All            |
+| Query Param     | Allowed Values                                                        | Default        |
+| --------------- | --------------------------------------------------------------------- | -------------- |
+| `sort`          | `created_desc`, `score_desc`, `priority_desc`                         | `created_desc` |
+| `priority`      | `high`, `medium`, `low`                                               | All            |
 | `review_status` | `unreviewed`, `needs_review`, `reviewed`, `acknowledged_resubmission` | All            |
-| `search`        | Case-insensitive substring on `title` (max 200 chars)                | Empty          |
-| `limit`         | Integer `1`–`100`                                                    | Unbounded      |
-| `offset`        | Integer `>= 0`                                                       | `0`            |
+| `search`        | Case-insensitive substring on `title` (max 200 chars)                 | Empty          |
+| `limit`         | Integer `1`–`100`                                                     | Unbounded      |
+| `offset`        | Integer `>= 0`                                                        | `0`            |
 
 - **200 OK**:
   ```json
@@ -179,7 +179,7 @@ Returns the full `Claim` with preloaded `reviews` (chronological) and `files` me
 
 ### `GET /api/claims/{id}/files/{file}`
 
-Streams an original stored document attached to claim `{id}` where `{file}` matches either `file.id` or `file.filename`.
+Streams an original PDF attached to an authorized claim `{id}`. `{file}` must be the opaque 32-character hexadecimal file ID; filename aliases are rejected. The database query matches both claim ID and file ID. No storage path or public object URL is returned.
 
 - **200 OK**: Raw file bytes with validated `Content-Type`, `Content-Disposition: inline`, `X-Content-Type-Options: nosniff`, and `Cache-Control: private, no-store`.
 - **404 Not Found**: Storage disabled, claim not found, or file not attached to this claim.
@@ -207,6 +207,16 @@ Appends a new immutable reviewer decision record (never overwrites prior reviews
 
 Lists indexed reference documents grouped by `filename` with `pages` and `chunks` counts.
 
+This endpoint returns all reference summaries. The frontend filters and paginates the summaries at ten files per page; retrieval continues to query the full index.
+
+### `DELETE /api/knowledge` (`admin` role when `AUTH_ENABLED=true`)
+
+Requires JSON `{"confirmation":"DELETE_ALL_REFERENCES"}`. Deletes the entire reference index and file metadata in one transaction, then removes the stored reference PDFs. Collection locking coordinates this operation with indexing and individual deletions. Saved claims, reviews, and reference snapshots inside claim reports remain available. Repeating deletion on an empty collection is safe.
+
+- **200 OK**: `{"deleted_files": 4, "deleted_chunks": 12, "cleanup_failures": 0}`.
+- **422 Unprocessable Entity**: The confirmation value is missing or invalid.
+- `cleanup_failures` counts stored PDFs that could not be removed after database deletion; the frontend reports this as an error toast after refreshing the collection.
+
 ### `GET /api/knowledge/{filename}`
 
 Returns all indexed chunks for `{filename}` ordered by `page ASC, id ASC` so verifiers and admins can inspect the parsed reference content.
@@ -228,13 +238,19 @@ Returns all indexed chunks for `{filename}` ordered by `page ASC, id ASC` so ver
   ```
 - **404 Not Found**: No indexed chunks matched `{filename}`.
 
+The response also includes `file` with an opaque `id`, `filename`, `size_bytes`, `sha256`, and `created_at` when the original PDF is stored. It is `null` for older references that retained only indexed text or when storage is disabled.
+
+### `GET /api/knowledge/files/{file}`
+
+Streams the original reference PDF by its random 32-character hexadecimal `{file}` ID, with `Content-Type: application/pdf`, inline disposition, and private/no-store caching. Filename-based PDF routes return **404**. Existing originals receive IDs through migration without reindexing. Replacing a PDF rotates the ID and invalidates the old URL. Verifiers and admins can use it in the PDF viewer. Returns **404** when no original is available; upload the reference again to retain its PDF.
+
 ### `POST /api/knowledge` (`admin` role when `AUTH_ENABLED=true`)
 
-Accepts `multipart/form-data` (`files`, 1–10 files), extracts chunks via `/internal/knowledge/prepare`, and upserts into `reference_chunks`.
+Accepts `multipart/form-data` (`files`, 1–10 PDFs, at most 10 MB each), extracts chunks via `/internal/knowledge/prepare`, and saves the original PDFs when storage is enabled. Reindexing a filename replaces its stored PDF and indexed chunks together; failed processing leaves the prior version available. Filenames within one upload must be unique.
 
 ### `DELETE /api/knowledge/{filename}` (`admin` role when `AUTH_ENABLED=true`)
 
-Deletes all chunks matching `{filename}` inside a database transaction.
+Deletes all chunks and original-file metadata matching `{filename}` inside a database transaction, then removes the stored PDF.
 
 - **200 OK**: `{"filename": "policy.pdf", "deleted_chunks": 12, "total_chunks": 40}`
 - **404 Not Found**: No chunks matched `{filename}`.
@@ -243,12 +259,20 @@ Deletes all chunks matching `{filename}` inside a database transaction.
 
 Pre-filters candidate reference chunks via PostgreSQL FTS and forwards the question and optional claim documents to `/internal/chat`.
 
-### `GET /api/datasets/prepared[/{id}]` & `GET /api/datasets/synthea[/{id}]`
-
-Read-only endpoints serving prepared synthetic dataset cases from `DATASET_PATH`.
-
----
-
 ## 5. Internal Go ↔ Python AI Worker Security
 
 When `INTERNAL_API_TOKEN` is set on both services, the Go backend attaches `X-Internal-Token: <token>` to every `/internal/*` request, and the Python AI worker rejects missing or mismatched tokens on all `/internal/*` routes (except `/internal/health`) with HTTP `401` using constant-time comparison.
+
+### Claim access and deletion
+
+With `AUTH_ENABLED=true`, verifiers can list, read, review, chat about, and delete only claims they created. Admins can access all claims. Existing claims without an owner remain admin-only. History retrieval is restricted to the same accessible claims, including both lookup matches and fallback history. Reference PDFs are a shared library available to signed-in users.
+
+Staged uploads belong to the uploading account. Only that account may bind the upload to a claim, including for admins. Unknown, foreign, or already-bound upload IDs return **404**. Ownership comes from the session, never request JSON. Claims, file previews, and deletions also return **404** for inaccessible objects. Authentication failures return **401**. PDF responses use private/no-store caching and same-origin framing. Browsers sending cross-site mutation requests are rejected.
+
+- `DELETE /api/claims/{id}` requires `{"confirmation":"DELETE_CLAIM"}`.
+- `DELETE /api/claims` requires `{"confirmation":"DELETE_ALL_CLAIMS"}`. It removes all accessible claims, ignoring search and pagination. For verifiers this means their own claims; for admins it means all workspace claims.
+- Both return `{"deleted_claims":1,"cleanup_failures":0}`. Missing confirmation returns **422**.
+
+Deletion removes claim records, reviewer notes, history lookup keys, and attached PDFs. Failed object cleanup remains inaccessible and is retried by maintenance. Shared references and previously saved reports' evidence snapshots remain; deletion does not rewrite quotations retained in other reports. Deleted claims are excluded from future comparisons. Create/review and delete operations coordinate with database transaction locks.
+
+`AUTH_ENABLED=false` is an explicitly unprotected shared workspace: ownership isolation cannot operate without an authenticated identity. Enable authentication before exposing medical records to multiple users. Opaque IDs and PDF viewers are not substitutes for object authorization.

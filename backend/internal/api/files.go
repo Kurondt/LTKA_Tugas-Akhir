@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"path/filepath"
+	"sentinel/backend/internal/auth"
 	"sentinel/backend/internal/storage"
 	"strings"
 	"time"
@@ -25,14 +26,7 @@ const (
 	maxUploadFiles     = 10
 )
 
-var allowedFileContentTypes = map[string]string{
-	".pdf":  "application/pdf",
-	".txt":  "text/plain; charset=utf-8",
-	".md":   "text/markdown; charset=utf-8",
-	".png":  "image/png",
-	".jpg":  "image/jpeg",
-	".jpeg": "image/jpeg",
-}
+var allowedFileContentTypes = map[string]string{".pdf": "application/pdf"}
 
 func safeFilename(raw string) string {
 	cleaned := strings.ReplaceAll(raw, "\\", "/")
@@ -41,7 +35,7 @@ func safeFilename(raw string) string {
 	}
 	cleaned = strings.TrimSpace(cleaned)
 	if cleaned == "" {
-		return "document.txt"
+		return "document.pdf"
 	}
 	if len(cleaned) > 200 {
 		return cleaned[:200]
@@ -124,7 +118,7 @@ func (s *Server) extractWithStorage(w http.ResponseWriter, r *http.Request, cont
 		ct, ok := allowedFileContentTypes[ext]
 		if !ok {
 			cleanupStaged()
-			fail(w, 422, "Supported formats: PDF, TXT, MD, PNG, JPG, JPEG.")
+			fail(w, 422, "Only PDF documents are supported.")
 			return
 		}
 		fileID, err := newHexID()
@@ -157,6 +151,11 @@ func (s *Server) extractWithStorage(w http.ResponseWriter, r *http.Request, cont
 		return
 	}
 
+	if user, ok := auth.UserFromContext(r.Context()); ok {
+		for i := range staged {
+			staged[i].OwnerID = &user.ID
+		}
+	}
 	if err := s.DB.WithContext(r.Context()).Create(&staged).Error; err != nil {
 		cleanupStaged()
 		fail(w, 500, "Could not save uploaded document metadata.")
@@ -187,13 +186,13 @@ func (s *Server) serveClaimFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ref := strings.TrimSpace(r.PathValue("file"))
-	if ref == "" {
-		fail(w, 422, "Provide a valid file identifier.")
+	if decoded, err := hex.DecodeString(ref); err != nil || len(decoded) != 16 {
+		fail(w, 404, "File not found.")
 		return
 	}
 	var file ClaimFile
 	err := s.DB.WithContext(r.Context()).
-		Where("claim_id = ? AND (id = ? OR filename = ?)", claim.ID, ref, ref).
+		Where("claim_id = ? AND id = ?", claim.ID, ref).
 		First(&file).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		fail(w, 404, "File not found.")
@@ -218,6 +217,8 @@ func (s *Server) serveClaimFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": file.Filename}))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'self'")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.Copy(w, rc)
 }

@@ -68,7 +68,7 @@ func TestPostgresStagedUploadBindPreviewAndFailureCleanup(t *testing.T) {
 	}))
 	defer worker.Close()
 
-	srv := NewServer(db, NewWorker(worker.URL), "")
+	srv := NewServer(db, NewWorker(worker.URL))
 	srv.Storage = store
 	handler := srv.Handler()
 
@@ -127,8 +127,8 @@ func TestPostgresStagedUploadBindPreviewAndFailureCleanup(t *testing.T) {
 		t.Fatalf("claim files not bound: %+v", claim.Files)
 	}
 
-	// 4. Preview file by ID and by filename returns original bytes with inline & nosniff headers.
-	for _, ref := range []string{claim.Files[0].ID, "receipt.pdf"} {
+	// 4. Preview file by opaque ID returns original bytes with inline & nosniff headers.
+	for _, ref := range []string{claim.Files[0].ID} {
 		r := httptest.NewRequest("GET", "/api/claims/"+claim.ID+"/files/"+ref, nil)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
@@ -141,6 +141,11 @@ func TestPostgresStagedUploadBindPreviewAndFailureCleanup(t *testing.T) {
 		if w.Header().Get("Content-Type") != "application/pdf" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatalf("unexpected headers: %+v", w.Header())
 		}
+	}
+
+	code, _ = request(t, handler, "GET", "/api/claims/"+claim.ID+"/files/receipt.pdf", nil)
+	if code != 404 {
+		t.Fatalf("filename aliases must not resolve: %d", code)
 	}
 
 	// 5. Requesting file on another claim returns 404.

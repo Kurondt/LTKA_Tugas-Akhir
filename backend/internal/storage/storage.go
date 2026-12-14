@@ -54,7 +54,7 @@ func NewLocalStorage(rootDir string) (*LocalStorage, error) {
 
 func (l *LocalStorage) resolve(key string) (string, error) {
 	clean := filepath.Clean(filepath.FromSlash(strings.TrimSpace(key)))
-	if clean == "" || clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+	if clean == "" || clean == "." || strings.HasPrefix(clean, "..") || strings.HasPrefix(strings.TrimSpace(key), "/") || filepath.IsAbs(clean) {
 		return "", errors.New("invalid storage key")
 	}
 	full := filepath.Join(l.root, clean)

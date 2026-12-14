@@ -111,12 +111,12 @@ func extractLookupKeys(claimID string, docs []Document) []ClaimLookupKey {
 	return keys
 }
 
-func loadCandidateHistory(ctx context.Context, db *gorm.DB, docs []Document) ([]HistoryEntry, error) {
+func loadCandidateHistory(ctx context.Context, db *gorm.DB, docs []Document, scopes ...func(*gorm.DB) *gorm.DB) ([]HistoryEntry, error) {
 	keys := extractLookupKeys("", docs)
 	history := []HistoryEntry{}
 	if len(keys) == 0 {
 		// Minimal/unextracted claim fallback: bound history to recent entries instead of full-table load.
-		sub := db.WithContext(ctx).Model(&Claim{}).Select("id").Order("created_at DESC, id DESC").Limit(fallbackHistoryLimit)
+		sub := db.WithContext(ctx).Model(&Claim{}).Scopes(scopes...).Select("id").Order("created_at DESC, id DESC").Limit(fallbackHistoryLimit)
 		if err := db.WithContext(ctx).Model(&Claim{}).
 			Select("id, title, documents").
 			Where("id IN (?)", sub).
@@ -137,7 +137,7 @@ func loadCandidateHistory(ctx context.Context, db *gorm.DB, docs []Document) ([]
 		Select("DISTINCT claim_id").
 		Where(strings.Join(conditions, " OR "), args...)
 
-	boundedIDs := db.WithContext(ctx).Model(&Claim{}).
+	boundedIDs := db.WithContext(ctx).Model(&Claim{}).Scopes(scopes...).
 		Select("id").
 		Where("id IN (?)", matchingIDs).
 		Order("created_at DESC, id DESC").
@@ -200,6 +200,34 @@ func buildClaimReferenceQuery(docs []Document) string {
 		}
 	}
 	return strings.Join(parts, " ")
+}
+
+func loadClaimCandidateChunks(ctx context.Context, db *gorm.DB, documents []Document) ([]ReferenceChunk, error) {
+	queries := map[string]bool{}
+	groups := [][]ReferenceChunk{}
+	for _, document := range documents {
+		query := buildClaimReferenceQuery([]Document{document})
+		if query == "" || queries[query] {
+			continue
+		}
+		queries[query] = true
+		chunks, err := loadCandidateChunks(ctx, db, query)
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, chunks)
+	}
+	selected := []ReferenceChunk{}
+	seen := map[string]bool{}
+	for rank := 0; rank < maxChunkCandidates && len(selected) < maxChunkCandidates; rank++ {
+		for _, group := range groups {
+			if rank < len(group) && !seen[group[rank].ID] && len(selected) < maxChunkCandidates {
+				selected = append(selected, group[rank])
+				seen[group[rank].ID] = true
+			}
+		}
+	}
+	return selected, nil
 }
 
 func loadCandidateChunks(ctx context.Context, db *gorm.DB, query string) ([]ReferenceChunk, error) {

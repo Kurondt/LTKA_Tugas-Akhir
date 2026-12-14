@@ -82,7 +82,7 @@ func isAdminOnlyRoute(method, path string) bool {
 	if method == "POST" && path == "/api/knowledge" {
 		return true
 	}
-	if method == "DELETE" && strings.HasPrefix(path, "/api/knowledge/") {
+	if method == "DELETE" && (path == "/api/knowledge" || strings.HasPrefix(path, "/api/knowledge/")) {
 		return true
 	}
 	return false
@@ -90,6 +90,10 @@ func isAdminOnlyRoute(method, path string) bool {
 
 func (s *Server) withAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			fail(w, 403, "Cross-site changes are not allowed.")
+			return
+		}
 		if s.Auth != nil {
 			if cookie, err := r.Cookie(auth.SessionCookieName); err == nil && cookie.Value != "" {
 				if user, err := s.Auth.ValidateToken(r.Context(), cookie.Value); err == nil {

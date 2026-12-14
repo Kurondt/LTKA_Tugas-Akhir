@@ -55,20 +55,32 @@ type ReferenceChunk struct {
 	Text     string  `json:"text" gorm:"not null"`
 	Score    float64 `json:"score,omitempty" gorm:"-"`
 }
+
+type ReferenceFile struct {
+	Filename   string    `json:"filename" gorm:"primaryKey;size:200"`
+	PublicID   string    `json:"id" gorm:"size:32;uniqueIndex"`
+	StorageKey string    `json:"-" gorm:"not null;size:512"`
+	SizeBytes  int64     `json:"size_bytes" gorm:"not null"`
+	SHA256     string    `json:"sha256" gorm:"not null;size:64"`
+	CreatedAt  time.Time `json:"created_at" gorm:"not null"`
+}
 type Report struct {
-	Documents    []Document       `json:"documents" gorm:"serializer:json;type:jsonb;not null"`
-	Findings     []Finding        `json:"findings" gorm:"serializer:json;type:jsonb;not null"`
-	RiskScore    int              `json:"risk_score" gorm:"not null"`
-	Priority     string           `json:"priority" gorm:"not null;size:10;index"`
-	Warnings     []string         `json:"warnings" gorm:"serializer:json;type:jsonb;not null"`
-	AIStatus     string           `json:"ai_status" gorm:"not null;size:32"`
-	References   []ReferenceChunk `json:"references" gorm:"serializer:json;type:jsonb;not null"`
-	AnalysisMode string           `json:"analysis_mode" gorm:"not null;size:10"`
-	Model        *string          `json:"model"`
-	Disclaimer   string           `json:"disclaimer" gorm:"not null"`
+	ClinicalReview json.RawMessage   `json:"clinical_review,omitempty" gorm:"type:jsonb"`
+	Verification   map[string]string `json:"verification,omitempty" gorm:"serializer:json;type:jsonb"`
+	Documents      []Document        `json:"documents" gorm:"serializer:json;type:jsonb;not null"`
+	Findings       []Finding         `json:"findings" gorm:"serializer:json;type:jsonb;not null"`
+	RiskScore      int               `json:"risk_score" gorm:"not null"`
+	Priority       string            `json:"priority" gorm:"not null;size:10;index"`
+	Warnings       []string          `json:"warnings" gorm:"serializer:json;type:jsonb;not null"`
+	AIStatus       string            `json:"ai_status" gorm:"not null;size:32"`
+	References     []ReferenceChunk  `json:"references" gorm:"serializer:json;type:jsonb;not null"`
+	AnalysisMode   string            `json:"analysis_mode" gorm:"not null;size:10"`
+	Model          *string           `json:"model"`
+	Disclaimer     string            `json:"disclaimer" gorm:"not null"`
 }
 type Claim struct {
 	ID        string    `json:"id" gorm:"primaryKey;size:32"`
+	OwnerID   *string   `json:"-" gorm:"size:32;index"`
 	CreatedAt time.Time `json:"created_at" gorm:"not null;index"`
 	Title     string    `json:"title" gorm:"not null;size:200"`
 	Report    `gorm:"embedded"`
@@ -77,6 +89,7 @@ type Claim struct {
 }
 type ClaimFile struct {
 	ID          string    `json:"id" gorm:"primaryKey;size:32"`
+	OwnerID     *string   `json:"-" gorm:"size:32;index"`
 	UploadID    string    `json:"upload_id,omitempty" gorm:"not null;size:32;index"`
 	ClaimID     *string   `json:"claim_id,omitempty" gorm:"size:32;index"`
 	Filename    string    `json:"filename" gorm:"not null;size:200"`

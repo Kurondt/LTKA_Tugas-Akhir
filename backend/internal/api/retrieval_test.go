@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,15 +30,17 @@ func TestPostgresCandidateHistoryAndFTSPreFiltering(t *testing.T) {
 		lastHistory = payload.History
 		lastChunks = payload.Chunks
 		send(w, 200, Report{
-			Documents:    payload.Claim.Documents,
-			Findings:     []Finding{},
-			Warnings:     []string{},
-			References:   payload.Chunks,
-			RiskScore:    0,
-			Priority:     "low",
-			AIStatus:     "completed",
-			AnalysisMode: "ai",
-			Disclaimer:   "Heuristic priority.",
+			ClinicalReview: json.RawMessage(`{"status":"no_supported_findings","assessments":[]}`),
+			Verification:   map[string]string{"identity": "insufficient_evidence"},
+			Documents:      payload.Claim.Documents,
+			Findings:       []Finding{},
+			Warnings:       []string{},
+			References:     payload.Chunks,
+			RiskScore:      0,
+			Priority:       "low",
+			AIStatus:       "completed",
+			AnalysisMode:   "ai",
+			Disclaimer:     "Heuristic priority.",
 		})
 	}))
 	defer worker.Close()
@@ -50,7 +54,7 @@ func TestPostgresCandidateHistoryAndFTSPreFiltering(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+	handler := NewServer(db, NewWorker(worker.URL)).Handler()
 
 	// Create 2 prior claims: one matching invoice/provider, one completely unrelated.
 	priorMatching := map[string]any{
@@ -108,6 +112,23 @@ func TestPostgresCandidateHistoryAndFTSPreFiltering(t *testing.T) {
 		t.Fatalf("analyze incoming: %d %s", code, raw)
 	}
 
+	var saved Claim
+	if err := json.Unmarshal(raw, &saved); err != nil {
+		t.Fatal(err)
+	}
+	_, persisted := request(t, handler, "GET", "/api/claims/"+saved.ID, nil)
+	var restored Claim
+	if err := json.Unmarshal(persisted, &restored); err != nil {
+		t.Fatal(err)
+	}
+	var clinical map[string]any
+	if err := json.Unmarshal(restored.ClinicalReview, &clinical); err != nil {
+		t.Fatal(err)
+	}
+	if clinical["status"] != "no_supported_findings" || restored.Verification["identity"] != "insufficient_evidence" {
+		t.Fatal("Clinical evidence and verification status were not persisted")
+	}
+
 	// Only Prior Matching Claim should be forwarded in history; Prior Unrelated Claim must be excluded.
 	if len(lastHistory) != 1 || lastHistory[0].Title != "Prior Matching Claim" {
 		t.Fatalf("expected only Prior Matching Claim in candidate history, got %+v", lastHistory)
@@ -116,5 +137,33 @@ func TestPostgresCandidateHistoryAndFTSPreFiltering(t *testing.T) {
 	// Only ref-pneumonia should be forwarded in candidate chunks; ref-dental must be excluded.
 	if len(lastChunks) != 1 || lastChunks[0].ID != "ref-pneumonia" {
 		t.Fatalf("expected only ref-pneumonia in candidate chunks, got %+v", lastChunks)
+	}
+}
+
+func TestClaimRetrievalBalancesDifferentClinicalDocuments(t *testing.T) {
+	db := testDB(t)
+	refs := []ReferenceChunk{}
+	for i := 0; i < 80; i++ {
+		refs = append(refs, ReferenceChunk{ID: fmt.Sprintf("anemia-%03d", i), Filename: "anemia.pdf", Page: i + 1, Text: "Anemia blood count coverage and diagnostic policy."})
+	}
+	refs = append(refs, ReferenceChunk{ID: "hypertension", Filename: "hypertension.pdf", Page: 1, Text: "Hypertension blood pressure monitoring coverage."})
+	if err := db.Create(&refs).Error; err != nil {
+		t.Fatal(err)
+	}
+	chunks, err := loadClaimCandidateChunks(context.Background(), db, []Document{{Diagnosis: strPtr("Anemia"), Procedure: strPtr("Blood count")}, {Diagnosis: strPtr("Hypertension"), Procedure: strPtr("Monitoring")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chunks) > maxChunkCandidates {
+		t.Fatal("Candidate context exceeded budget")
+	}
+	found := false
+	for _, chunk := range chunks {
+		if chunk.ID == "hypertension" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("The second clinical document lost its reference to the first document's candidates")
 	}
 }
