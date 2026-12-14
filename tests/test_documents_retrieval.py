@@ -47,6 +47,20 @@ def test_scanned_pdf_requires_vision():
         asyncio.run(read_pages("scan.pdf", pdf_bytes(), ModelClient(Settings(_env_file=None))))
 
 
+def test_pdf_render_failure_has_a_reviewable_error_without_native_details(monkeypatch):
+    import pypdfium2 as pdfium
+
+    def broken_pdf(*args):
+        raise pdfium.PdfiumError("Private native renderer detail")
+
+    monkeypatch.setattr(pdfium, "PdfDocument", broken_pdf)
+    model = ModelClient(Settings(_env_file=None, vision_enabled=True))
+    with pytest.raises(ValueError) as error:
+        asyncio.run(read_pages("scan.pdf", pdf_bytes(), model))
+    assert "could not be rendered" in str(error.value)
+    assert "Private" not in str(error.value)
+
+
 def test_scan_and_image_ocr_render_valid_data_urls(monkeypatch):
     model = ModelClient(Settings(_env_file=None, vision_enabled=True))
     calls = []
@@ -62,10 +76,9 @@ def test_scan_and_image_ocr_render_valid_data_urls(monkeypatch):
     )
     image = io.BytesIO()
     Image.new("RGB", (100, 100), color="white").save(image, format="PNG")
-    assert asyncio.run(read_pages("scan.png", image.getvalue(), model))[0].startswith(
-        "Synthetic OCR text"
-    )
-    assert len(calls) == 2
+    with pytest.raises(ValueError, match="Only PDF"):
+        asyncio.run(read_pages("scan.png", image.getvalue(), model))
+    assert len(calls) == 1
 
 
 def test_size_and_text_limits_are_enforced():
@@ -73,7 +86,7 @@ def test_size_and_text_limits_are_enforced():
     with pytest.raises(ValueError, match="10 MB"):
         asyncio.run(read_pages("large.txt", b"a" * (MAX_BYTES + 1), model))
     with pytest.raises(ValueError, match="55,000"):
-        asyncio.run(read_pages("large.txt", b"a" * 55001, model))
+        asyncio.run(read_pages("large.pdf", pdf_bytes("a" * 55001), model))
 
 
 def test_negative_and_nonfinite_amounts_are_rejected():
@@ -87,7 +100,7 @@ def test_chunk_overlap_page_metadata_and_retrieval():
         "guide.pdf", ["Simulated diagnosis A " * 100, "Participant ID wajib konsisten."]
     )
     assert {c["page"] for c in chunks} == {1, 2}
-    assert chunks[0]["text"][-140:] in chunks[1]["text"]
+    assert chunks[0]["text"][-100:] in chunks[1]["text"]
     assert chunks == chunk_pages(
         "guide.pdf", ["Simulated diagnosis A " * 100, "Participant ID wajib konsisten."]
     )

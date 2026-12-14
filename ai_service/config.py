@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,6 +14,7 @@ class Settings(BaseSettings):
     vision_enabled: bool = False
     llm_json_mode: bool = True
     llm_timeout: float = 90
+    processing_concurrency: int = Field(default=3, ge=1, le=10)
     demo_mode: bool = False
     internal_api_token: str = ""
 

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { ClaimFile } from "../api";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
+import { ToastProvider } from "./ToastProvider";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,6 +22,7 @@ test("renders image, pdf, fallback, and text error previews and closes on backdr
 
   const { rerender } = render(
     <DocumentPreviewModal claimId="c1" file={baseFile} onClose={onClose} />,
+    { wrapper: ToastProvider },
   );
   expect(screen.getByRole("img", { name: "scan.png" })).toHaveAttribute(
     "src",
@@ -101,6 +103,7 @@ test("previews local uploaded text, markdown, image, and pdf files and revokes o
   );
   const { rerender, unmount } = render(
     <DocumentPreviewModal localFile={mdFile} onClose={vi.fn()} />,
+    { wrapper: ToastProvider },
   );
   expect(
     await screen.findByText("<script>alert(1)</script>Guideline note"),

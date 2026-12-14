@@ -55,14 +55,13 @@ Sentinel separates deterministic administrative/historical verification from ref
 ## Brand Commitments
 
 - **Product name:** Sentinel (do not rename).
-- **Existing brand mark:** `frontend/public/sentinel.png` (mirrored at `docs/sentinel.png`).
+- **Existing brand mark:** `frontend/public/sentinel.png`.
 - **Voice and editorial posture:** Precise, calm, transparent, and non-accusatory. Always frame outputs as review signals and heuristic priorities—never claim fraud detection certainty, clinical correctness, or calibrated probabilities.
 
 ## Evidence on Hand
 
-- **Brand & demo assets:** `frontend/public/sentinel.png`, `docs/sentinel.png`, and `frontend/public/demo.json` (synthetic multi-document fixture).
+- **Brand & demo assets:** `frontend/public/sentinel.png`.
 - **Versioned synthetic & policy benchmark suites:** `benchmarks/anomalies-v1.json`, `benchmarks/duplicate-controls-v1.json`, `benchmarks/claims-v1.json`, `benchmarks/cms-policy-v1.json`, and `benchmarks/policy-claims-v1.json`.
-- **Supported public/deidentified evaluation data adapters:** CMS Medicare DE-SynPUF inpatient sample (`scripts/prepare_cms.py`), MIMIC-IV Clinical Database Demo v2.2 (`scripts/prepare_mimic.py`), CMS National Coverage Determinations & PubMedQA PQA-L (`scripts/prepare_evidence.py`, `scripts/prepare_policy_claims.py`), ClinOCR-Bench (`scripts/benchmark_clinocr.py`), and Synthea (`scripts/prepare_synthea.py`).
 - **Explicit evidence absences (must not be fabricated):**
   - No real patient PHI or original private hospital claim scans are stored or permitted in demos, screenshots, or Git.
   - No independent expert-labeled claim fraud benchmark, calibrated fraud probabilities, customer testimonials, or production BPJS adjudication accuracy claims exist.

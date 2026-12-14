@@ -59,7 +59,7 @@ func TestPostgresCleanupOrphanUploadsPreservesBoundAndFreshFiles(t *testing.T) {
 		}
 	}
 
-	srv := NewServer(db, nil, "")
+	srv := NewServer(db, nil)
 	srv.Storage = store
 	removed, err := srv.CleanupOrphanUploads(ctx, 24*time.Hour)
 	if err != nil {

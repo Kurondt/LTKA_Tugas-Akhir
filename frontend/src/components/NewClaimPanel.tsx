@@ -2,24 +2,25 @@ import { useMemo, useRef, useState } from "react";
 import {
   api,
   claimSchema,
-  datasetCaseSchema,
-  datasetSchema,
   documentsSchema,
   extractionSchema,
   fileForm,
   post,
 } from "../api";
-import type { Claim, ClaimDocument, ClaimFile, Dataset } from "../api";
-import { CLAIM_EXTENSIONS, formatBytes, validateFileList } from "../helpers";
+import type { Claim, ClaimDocument, ClaimFile } from "../api";
+import {
+  appendSelectedFiles,
+  CLAIM_EXTENSIONS,
+  formatBytes,
+  validateFileList,
+} from "../helpers";
 import { DocumentFormEditor } from "./DocumentFormEditor";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
+import { useToast } from "../toast";
 
 interface NewClaimPanelProps {
   busy: boolean;
-  run: (
-    work: () => Promise<string | void>,
-    onError?: (text: string) => void,
-  ) => Promise<void>;
+  run: (work: () => Promise<string | void>) => Promise<void>;
   onCreated: (claim: Claim) => Promise<void>;
   onClose: () => void;
 }
@@ -30,19 +31,15 @@ export function NewClaimPanel({
   onCreated,
   onClose,
 }: NewClaimPanelProps) {
+  const notify = useToast();
   const [title, setTitle] = useState("");
   const [structuredDocs, setStructuredDocs] = useState<ClaimDocument[]>([]);
-  const [documentJSON, setDocumentJSON] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [extractedFiles, setExtractedFiles] = useState<File[]>([]);
   const [previewFile, setPreviewFile] = useState<File | null>(null);
   const [uploadId, setUploadId] = useState<string | null>(null);
   const [stagedFiles, setStagedFiles] = useState<ClaimFile[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [extractError, setExtractError] = useState<string>();
-  const [fixtureError, setFixtureError] = useState<string>();
-  const [analyzeError, setAnalyzeError] = useState<string>();
-  const [dataset, setDataset] = useState<Dataset>();
   const claimFilesRef = useRef<HTMLInputElement>(null);
 
   const previewFilesByName = useMemo(() => {
@@ -58,36 +55,31 @@ export function NewClaimPanel({
 
   function syncDocuments(docs: ClaimDocument[]) {
     setStructuredDocs(docs);
-    setDocumentJSON(JSON.stringify(docs, null, 2));
-    setAnalyzeError(undefined);
   }
 
-  function clearStagedUpload() {
+  function invalidateExtraction() {
+    setStructuredDocs([]);
+    setExtractedFiles([]);
     setUploadId(null);
     setStagedFiles([]);
-    setExtractedFiles([]);
-  }
-
-  function handleJsonEdit(raw: string) {
-    setDocumentJSON(raw);
-    setAnalyzeError(undefined);
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      const checked = documentsSchema.safeParse(parsed);
-      if (checked.success) {
-        setStructuredDocs(checked.data);
-      }
-    } catch {
-      // Keep raw text editable until valid JSON is entered.
-    }
   }
 
   function handleFileSelection(files: FileList | File[] | null) {
-    setExtractError(undefined);
-    setSelectedFiles(files ? Array.from(files) : []);
+    if (busy) return;
+    const next = appendSelectedFiles(selectedFiles, files);
+    if (next === selectedFiles) return;
+    const validation = validateFileList(next, CLAIM_EXTENSIONS);
+    if (validation) {
+      notify(validation, "error");
+      return;
+    }
+    invalidateExtraction();
+    setSelectedFiles(next);
   }
 
   function removeSelectedFile(index: number) {
+    if (busy) return;
+    invalidateExtraction();
     const removed = selectedFiles[index];
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
     if (removed && previewFile === removed) {
@@ -99,10 +91,9 @@ export function NewClaimPanel({
   function handleExtract() {
     const validation = validateFileList(selectedFiles, CLAIM_EXTENSIONS);
     if (validation) {
-      setExtractError(validation);
+      notify(validation, "error");
       return;
     }
-    setExtractError(undefined);
     const snapshot = [...selectedFiles];
     void run(async () => {
       const result = await api("/api/extract", extractionSchema, {
@@ -114,37 +105,26 @@ export function NewClaimPanel({
       setUploadId(result.upload_id ?? null);
       setStagedFiles(result.files ?? []);
       return result.message;
-    }, setExtractError);
+    });
   }
 
   function handleAnalyze() {
     if (!title.trim()) {
-      setAnalyzeError("Enter a claim title before running analysis.");
+      notify("Enter a claim title before running analysis.", "error");
       return;
     }
-    if (!documentJSON.trim()) {
-      setAnalyzeError(
-        "Extract uploaded documents or add a document before analyzing.",
-      );
+    if (extractedFiles.length === 0 || structuredDocs.length === 0) {
+      notify("Upload and extract PDF documents before analyzing.", "error");
       return;
     }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(documentJSON);
-    } catch {
-      setAnalyzeError(
-        "Structured document data is not valid JSON. Check for missing commas, quotes, or brackets.",
-      );
-      return;
-    }
-    const validated = documentsSchema.safeParse(parsed);
+    const validated = documentsSchema.safeParse(structuredDocs);
     if (!validated.success) {
-      setAnalyzeError(
+      notify(
         "Document data is missing required fields or has invalid types. Verify filenames and 3-letter currency codes.",
+        "error",
       );
       return;
     }
-    setAnalyzeError(undefined);
     void run(async () => {
       const payload: {
         title: string;
@@ -160,19 +140,25 @@ export function NewClaimPanel({
       const claim = await api("/api/claims", claimSchema, post(payload));
       await onCreated(claim);
       return "Analysis completed and saved.";
-    }, setAnalyzeError);
+    });
   }
 
   return (
-    <section className="panel" aria-label="New claim submission">
+    <section className="panel new-claim" aria-label="New claim submission">
       <div className="panel-heading">
-        <h1>New claim</h1>
+        <div className="claim-heading-copy">
+          <h1>New claim</h1>
+          <p className="case-meta">
+            Upload one claim bundle, then check the extracted fields before
+            analysis.
+          </p>
+        </div>
         <button type="button" className="button secondary" onClick={onClose}>
           Close
         </button>
       </div>
-      <div className="form-stack">
-        <div className="field">
+      <div className="form-stack claim-submission">
+        <div className="field claim-title-field">
           <label htmlFor="claim-title">Claim title</label>
           <input
             id="claim-title"
@@ -182,7 +168,6 @@ export function NewClaimPanel({
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
-              setAnalyzeError(undefined);
             }}
           />
         </div>
@@ -203,18 +188,43 @@ export function NewClaimPanel({
           >
             <strong>Claim form, receipt, and medical summary</strong>
             <span className="field-hint" id="claim-files-hint">
-              Drop files here or browse · 1–10 files · max 10 MB each · PDF (up
-              to 20 pages), TXT, MD, PNG, JPG
+              Drop files here or browse to add PDFs · up to 10 files per claim ·
+              max 10 MB each · up to 20 pages per PDF
             </span>
             <input
               id="claim-files"
               ref={claimFilesRef}
               type="file"
-              accept=".pdf,.txt,.md,.png,.jpg,.jpeg"
+              hidden
+              disabled={busy}
+              accept=".pdf"
               aria-describedby="claim-files-hint"
               multiple
-              onChange={(e) => handleFileSelection(e.target.files)}
+              onChange={(e) => {
+                handleFileSelection(e.currentTarget.files);
+                e.currentTarget.value = "";
+              }}
             />
+            <div className="file-picker-controls">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                aria-describedby="claim-files-hint claim-files-count"
+                onClick={() => claimFilesRef.current?.click()}
+              >
+                Add PDFs
+              </button>
+              <span
+                className="field-hint"
+                id="claim-files-count"
+                aria-live="polite"
+              >
+                {selectedFiles.length
+                  ? `${selectedFiles.length} ${selectedFiles.length === 1 ? "PDF" : "PDFs"} selected`
+                  : "No PDFs selected"}
+              </span>
+            </div>
             {selectedFiles.length > 0 && (
               <ul className="staged-files">
                 {selectedFiles.map((file, idx) => (
@@ -251,11 +261,6 @@ export function NewClaimPanel({
                 attach when you save this claim.
               </p>
             )}
-            {extractError && (
-              <div className="inline-error" role="alert">
-                {extractError}
-              </div>
-            )}
             <button
               type="button"
               className="button secondary"
@@ -269,103 +274,12 @@ export function NewClaimPanel({
 
         <DocumentFormEditor
           documents={structuredDocs}
-          documentJSON={documentJSON}
           previewFilesByName={previewFilesByName}
           onPreviewFile={setPreviewFile}
           onDocumentsChange={syncDocuments}
-          onJsonChange={handleJsonEdit}
         />
 
-        <details className="disclosure">
-          <summary>Demo &amp; benchmark fixtures</summary>
-          <div className="disclosure-body">
-            <div className="field">
-              <label htmlFor="dataset-case">Synthetic benchmark case</label>
-              <select
-                id="dataset-case"
-                defaultValue=""
-                disabled={busy}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (id) {
-                    setFixtureError(undefined);
-                    void run(async () => {
-                      const data = await api(
-                        `/api/datasets/prepared/${encodeURIComponent(id)}`,
-                        datasetCaseSchema,
-                      );
-                      setTitle(data.title);
-                      clearStagedUpload();
-                      syncDocuments(data.documents);
-                      return `Loaded ${data.benchmark.variant}. Amounts remain in USD. Clinical correctness is unverified.`;
-                    }, setFixtureError);
-                  }
-                }}
-              >
-                <option value="">Select a prepared claim and variant</option>
-                {dataset?.cases.map((c) => (
-                  <option value={c.id} key={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-              {dataset && (
-                <p className="dataset-note">
-                  {dataset.manifest.source ?? "Prepared dataset"}:{" "}
-                  {dataset.manifest.counts.prepared_cases} synthetic cases.
-                  Labels describe injected administrative anomalies, not
-                  verified fraud or clinical correctness.
-                </p>
-              )}
-            </div>
-            {fixtureError && (
-              <div className="inline-error" role="alert">
-                {fixtureError}
-              </div>
-            )}
-            <div className="fixture-actions">
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busy}
-                onClick={() => {
-                  setFixtureError(undefined);
-                  void run(async () => {
-                    setDataset(
-                      await api("/api/datasets/prepared", datasetSchema),
-                    );
-                  }, setFixtureError);
-                }}
-              >
-                Load prepared dataset
-              </button>
-              <button
-                type="button"
-                className="button secondary"
-                disabled={busy}
-                onClick={() => {
-                  setFixtureError(undefined);
-                  void run(async () => {
-                    const docs = await api("/demo.json", documentsSchema);
-                    setTitle("Synthetic example · Inconsistent claim data");
-                    clearStagedUpload();
-                    syncDocuments(docs);
-                    return "Synthetic example loaded.";
-                  }, setFixtureError);
-                }}
-              >
-                Load synthetic example
-              </button>
-            </div>
-          </div>
-        </details>
-
         <div className="editor-footer">
-          {analyzeError && (
-            <div className="inline-error" role="alert">
-              {analyzeError}
-            </div>
-          )}
           <div className="editor-actions">
             <button
               type="button"

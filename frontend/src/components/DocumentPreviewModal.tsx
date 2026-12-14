@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { claimFileUrl } from "../api";
 import type { ClaimFile } from "../api";
 import { formatBytes } from "../helpers";
+import { useToast } from "../toast";
 
 type DocumentPreviewModalProps =
   | {
@@ -52,6 +53,7 @@ function readLocalText(file: File): Promise<string> {
 }
 
 export function DocumentPreviewModal(props: DocumentPreviewModalProps) {
+  const notify = useToast();
   const { onClose, localFile } = props;
   const remoteUrl = localFile
     ? null
@@ -118,6 +120,12 @@ export function DocumentPreviewModal(props: DocumentPreviewModalProps) {
       })
       .catch((err) => {
         if (active) {
+          notify(
+            err instanceof Error
+              ? err.message
+              : "Could not load document preview.",
+            "error",
+          );
           setPreviewState({
             key,
             content: null,
@@ -132,7 +140,7 @@ export function DocumentPreviewModal(props: DocumentPreviewModalProps) {
     return () => {
       active = false;
     };
-  }, [isText, localFile, remoteUrl]);
+  }, [isText, localFile, remoteUrl, notify]);
 
   const activeKey: string | File = localFile ?? remoteUrl ?? "";
   const previewUrl = localFile
@@ -199,9 +207,7 @@ export function DocumentPreviewModal(props: DocumentPreviewModalProps) {
           )}
           {isText &&
             (textError ? (
-              <div className="inline-error" role="alert">
-                {textError}
-              </div>
+              <p className="clean-copy">Document preview is unavailable.</p>
             ) : textContent === null ? (
               <p className="clean-copy">Loading document text…</p>
             ) : (

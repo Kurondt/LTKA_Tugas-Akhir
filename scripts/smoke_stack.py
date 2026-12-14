@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from ai_service.config import ROOT
+from scripts.benchmark_helpers import render_document
 
 
 def free_port() -> int:
@@ -55,7 +56,6 @@ def main() -> None:
         "DATABASE_URL": dsn,
         "HTTP_ADDR": f"127.0.0.1:{api_port}",
         "AI_SERVICE_URL": f"http://127.0.0.1:{ai_port}",
-        "DATASET_PATH": str(ROOT / "data/synthea/cases.json"),
         "DEMO_MODE": "true",
         "LLM_API_KEY": "",
         "LLM_MODEL": "",
@@ -109,25 +109,31 @@ def main() -> None:
                                 (
                                     "files",
                                     (
-                                        "smoke-guide.md",
-                                        b"Synthetic software test fixture. Simulated diagnosis A requires procedure B.",
+                                        "smoke-guide.pdf",
+                                        render_document(
+                                            "Synthetic software test fixture. Simulated diagnosis A requires procedure B.",
+                                            "text",
+                                        ),
                                     ),
                                 )
                             ],
                         )
                         result.raise_for_status()
                     collection = client.get("/api/knowledge").json()
-                    assert len([r for r in collection if r["filename"] == "smoke-guide.md"]) == 1
+                    assert len([r for r in collection if r["filename"] == "smoke-guide.pdf"]) == 1
                     extracted = client.post(
                         "/api/extract",
                         files=[
                             (
                                 "files",
                                 (
-                                    "smoke-claim.txt",
-                                    b"Document type: receipt\nParticipant ID: SYNTHETIC-001\n"
-                                    b"Service date: 2026-11-20\nTotal amount: 500000\nCurrency: IDR\n"
-                                    b"Diagnosis: Simulated diagnosis A\nProcedure: Simulated procedure X",
+                                    "smoke-claim.pdf",
+                                    render_document(
+                                        "Document type: receipt\nParticipant ID: SYNTHETIC-001\n"
+                                        "Service date: 2026-11-20\nTotal amount: 500000\nCurrency: IDR\n"
+                                        "Diagnosis: Simulated diagnosis A\nProcedure: Simulated procedure X",
+                                        "text",
+                                    ),
                                 ),
                             )
                         ],

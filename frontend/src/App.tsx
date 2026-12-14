@@ -3,7 +3,7 @@ import {
   ApiError,
   api,
   claimSchema,
-  connectionSchema,
+  deleteClaims,
   fetchMe,
   healthSchema,
   knowledgeSchema,
@@ -13,13 +13,18 @@ import {
   reviewSchema,
 } from "./api";
 import type { Claim, ClaimSummary, Health, Knowledge, User } from "./api";
+import { DeleteClaimsDialog } from "./components/DeleteClaimsDialog";
 import { ClaimDossier } from "./components/ClaimDossier";
 import type { ReviewDraft } from "./components/ClaimDossier";
 import { KnowledgeBaseView } from "./components/KnowledgeBaseView";
 import { LoginView } from "./components/LoginView";
 import { NewClaimPanel } from "./components/NewClaimPanel";
 import { Sidebar } from "./components/Sidebar";
-import type { TriageFilters } from "./components/Sidebar";
+import { ClaimsView } from "./components/ClaimsView";
+import type { TriageFilters } from "./components/ClaimsView";
+import { ToastProvider } from "./components/ToastProvider";
+import { useToast } from "./toast";
+import { useDebouncedSearch } from "./useDebouncedSearch";
 
 const DEFAULT_FILTERS: TriageFilters = {
   sort: "score_desc",
@@ -37,22 +42,31 @@ const EMPTY_DRAFT: ReviewDraft = {
 };
 
 export default function App() {
+  return (
+    <ToastProvider>
+      <Workspace />
+    </ToastProvider>
+  );
+}
+
+function Workspace() {
+  const notify = useToast();
   const [view, setView] = useState<"claims" | "knowledge">("claims");
   const [health, setHealth] = useState<Health>();
+  const [healthUnavailable, setHealthUnavailable] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [authNotice, setAuthNotice] = useState<string>();
   const [claims, setClaims] = useState<ClaimSummary[]>([]);
   const [totalClaims, setTotalClaims] = useState(0);
   const [filters, setFilters] = useState<TriageFilters>(DEFAULT_FILTERS);
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = useDebouncedSearch(filters.search);
   const [knowledge, setKnowledge] = useState<Knowledge>([]);
   const [active, setActive] = useState<Claim>();
   const [editor, setEditor] = useState(false);
-  const [decisionStatusMsg, setDecisionStatusMsg] = useState<string>();
-  const [decisionError, setDecisionError] = useState<string>();
+  const [deleteTarget, setDeleteTarget] = useState<
+    Pick<Claim, "id" | "title"> | "all" | null
+  >(null);
   const [drafts, setDrafts] = useState<Record<string, ReviewDraft>>({});
-  const [message, setMessage] = useState<{ text: string; error: boolean }>();
   const [busy, setBusy] = useState(false);
   const initialLoadedRef = useRef(false);
 
@@ -90,8 +104,13 @@ export default function App() {
     setUser(null);
     setActive(undefined);
     setEditor(false);
-    setAuthNotice("Your session has expired. Sign in to continue.");
-  }, []);
+    setDrafts({});
+    setDeleteTarget(null);
+    setClaims([]);
+    setTotalClaims(0);
+    setKnowledge([]);
+    notify("Your session has expired. Sign in to continue.", "error");
+  }, [notify]);
 
   const loadWorkspaceData = useCallback(
     async (nextFilters: TriageFilters, searchTerm: string) => {
@@ -120,6 +139,7 @@ export default function App() {
   const refreshWorkspace = useCallback(async () => {
     const nextHealth = await api("/api/health", healthSchema);
     setHealth(nextHealth);
+    setHealthUnavailable(false);
     await loadWorkspaceData(filters, debouncedSearch);
   }, [debouncedSearch, filters, loadWorkspaceData]);
 
@@ -155,32 +175,57 @@ export default function App() {
       } catch (error) {
         if (!subscribed) return;
         setAuthReady(true);
-        setMessage({
-          text:
-            error instanceof Error
-              ? error.message
-              : "Could not load the workspace.",
-          error: true,
-        });
+        notify(
+          error instanceof Error
+            ? error.message
+            : "Could not load the workspace.",
+          "error",
+        );
       }
     }
     void bootstrap();
     return () => {
       subscribed = false;
     };
-  }, [loadWorkspaceData]);
+  }, [loadWorkspaceData, notify]);
 
-  // Debounce search text slightly while applying dropdown/pagination changes immediately.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(filters.search);
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [filters.search]);
+    if (!authReady) return;
+    let subscribed = true;
+    let pending = false;
+    async function refreshHealth() {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      try {
+        const nextHealth = await api("/api/health", healthSchema);
+        if (subscribed) {
+          setHealth(nextHealth);
+          setHealthUnavailable(false);
+        }
+      } catch {
+        if (subscribed) setHealthUnavailable(true);
+      } finally {
+        pending = false;
+      }
+    }
+    const onFocus = () => void refreshHealth();
+    const interval = window.setInterval(onFocus, 60_000);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      subscribed = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [authReady]);
 
   // Re-fetch claims when triage filters or pagination change after initial load.
   useEffect(() => {
-    if (!initialLoadedRef.current || needsLogin) return;
+    if (
+      !initialLoadedRef.current ||
+      needsLogin ||
+      filters.search !== debouncedSearch
+    )
+      return;
     let activeEffect = true;
     void listClaims({
       sort: filters.sort,
@@ -201,11 +246,10 @@ export default function App() {
           handleUnauthorized();
           return;
         }
-        setMessage({
-          text:
-            error instanceof Error ? error.message : "Could not load claims.",
-          error: true,
-        });
+        notify(
+          error instanceof Error ? error.message : "Could not load claims.",
+          "error",
+        );
       });
     return () => {
       activeEffect = false;
@@ -217,9 +261,11 @@ export default function App() {
     filters.offset,
     filters.priority,
     filters.review_status,
+    filters.search,
     filters.sort,
     handleUnauthorized,
     needsLogin,
+    notify,
   ]);
 
   useEffect(() => {
@@ -236,49 +282,28 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editor]);
 
-  useEffect(() => {
-    if (!message?.error || typeof window.scrollTo !== "function") return;
-    const reducedMotion =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({
-      top: 0,
-      behavior: reducedMotion ? "auto" : "smooth",
-    });
-  }, [message]);
-
   const run = useCallback(
-    async (
-      work: () => Promise<string | void>,
-      onError?: (text: string) => void,
-    ) => {
+    async (work: () => Promise<string | void>) => {
       setBusy(true);
-      setMessage(undefined);
       try {
         const text = await work();
-        if (text) setMessage({ text, error: false });
+        if (text) notify(text, "success");
       } catch (error) {
         if (error instanceof ApiError && error.status === 401 && authEnabled) {
           handleUnauthorized();
           return;
         }
         const text = error instanceof Error ? error.message : "Request failed.";
-        if (onError) {
-          onError(text);
-        } else {
-          setMessage({ text, error: true });
-        }
+        notify(text, "error");
       } finally {
         setBusy(false);
       }
     },
-    [authEnabled, handleUnauthorized],
+    [authEnabled, handleUnauthorized, notify],
   );
 
   function selectClaim(claim: Claim, clearDraft = false) {
     setActive(claim);
-    setDecisionStatusMsg(undefined);
-    setDecisionError(undefined);
     if (clearDraft) {
       setDrafts((prev) => {
         const next = { ...prev };
@@ -288,9 +313,45 @@ export default function App() {
     }
   }
 
+  function goToClaims() {
+    setView("claims");
+    setEditor(false);
+    setActive(undefined);
+  }
+
+  function handleDeleteClaims() {
+    if (deleteTarget === null) return;
+    const target = deleteTarget;
+    void run(async () => {
+      const result = await deleteClaims(
+        target === "all" ? undefined : target.id,
+      );
+      setDeleteTarget(null);
+      setDrafts((previous) => {
+        if (target === "all") return {};
+        const next = { ...previous };
+        delete next[target.id];
+        return next;
+      });
+      goToClaims();
+      const nextFilters = { ...filters, offset: 0 };
+      setFilters(nextFilters);
+      notify(
+        `Deleted ${result.deleted_claims} claim${result.deleted_claims === 1 ? "" : "s"}.`,
+        "success",
+      );
+      if (result.cleanup_failures > 0) {
+        notify(
+          "Claims were deleted. Some stored PDFs are awaiting cleanup.",
+          "info",
+        );
+      }
+      await refreshClaims(nextFilters);
+    });
+  }
+
   function updateActiveDraft(patch: Partial<ReviewDraft>) {
     if (!active) return;
-    setDecisionError(undefined);
     setDrafts((prev) => ({
       ...prev,
       [active.id]: {
@@ -311,11 +372,11 @@ export default function App() {
 
   function handleSubmitReview(draft: ReviewDraft) {
     if (!active) return;
-    setDecisionError(undefined);
     const trimmed = draft.note.trim();
     if (trimmed.length < 3) {
-      setDecisionError(
+      notify(
         "Enter at least 3 characters explaining your review outcome.",
+        "error",
       );
       return;
     }
@@ -339,15 +400,12 @@ export default function App() {
       );
       selectClaim(await api(`/api/claims/${active.id}`, claimSchema), true);
       await refreshClaims();
-      setDecisionStatusMsg("Audit note saved to the claim trail.");
       return "Reviewer note saved.";
-    }, setDecisionError);
+    });
   }
 
   function handleLoginSuccess(signedInUser: User) {
     setUser(signedInUser);
-    setAuthNotice(undefined);
-    setMessage(undefined);
     void run(async () => {
       await loadWorkspaceData(filters, debouncedSearch);
       initialLoadedRef.current = true;
@@ -363,15 +421,15 @@ export default function App() {
       setClaims([]);
       setTotalClaims(0);
       setKnowledge([]);
+      setDrafts({});
+      setDeleteTarget(null);
       initialLoadedRef.current = false;
-      setAuthNotice(undefined);
+      return "Signed out.";
     });
   }
 
   if (needsLogin) {
-    return (
-      <LoginView onSuccess={handleLoginSuccess} initialNotice={authNotice} />
-    );
+    return <LoginView onSuccess={handleLoginSuccess} />;
   }
 
   return (
@@ -382,57 +440,22 @@ export default function App() {
 
       <Sidebar
         view={view}
-        claims={claims}
         totalClaims={totalClaims}
         knowledgeCount={knowledge.length}
-        activeClaimId={editor ? undefined : active?.id}
-        draftClaimIds={draftClaimIds}
-        filters={filters}
         busy={busy}
         user={user}
-        onSelectHome={() => {
-          setView("claims");
-          setEditor(false);
-        }}
+        health={health}
+        healthUnavailable={healthUnavailable || (authReady && !health)}
+        onSelectHome={goToClaims}
         onSelectView={(nextView) => {
           setView(nextView);
           setEditor(false);
+          setActive(undefined);
         }}
-        onNewClaim={() => {
-          setView("claims");
-          setEditor(true);
-        }}
-        onOpenClaim={openClaimById}
-        onFiltersChange={(patch) =>
-          setFilters((prev) => ({ ...prev, ...patch }))
-        }
-        onTestAi={() =>
-          void run(async () => {
-            const result = await api("/api/ai/check", connectionSchema, {
-              method: "POST",
-            });
-            return `${result.message} Model: ${result.model}`;
-          })
-        }
         onLogout={handleLogout}
       />
 
       <main className="main" id="main-content" tabIndex={-1}>
-        {message && (
-          <div
-            role={message.error ? "alert" : "status"}
-            className={`banner ${message.error ? "error-banner" : "info-banner"}`}
-          >
-            {message.text}
-          </div>
-        )}
-
-        {busy && (
-          <div className="banner info-banner" role="status" aria-live="polite">
-            Processing request…
-          </div>
-        )}
-
         {view === "claims" && (
           <div className="view-body">
             {editor ? (
@@ -445,7 +468,7 @@ export default function App() {
                     setEditor(false);
                     await refreshWorkspace();
                   }}
-                  onClose={() => setEditor(false)}
+                  onClose={goToClaims}
                 />
               </div>
             ) : active ? (
@@ -453,42 +476,29 @@ export default function App() {
                 key={active.id}
                 claim={active}
                 draft={activeDraft}
-                decisionStatusMsg={decisionStatusMsg}
-                decisionError={decisionError}
                 busy={busy}
                 onDraftChange={updateActiveDraft}
                 onSubmitReview={handleSubmitReview}
                 onOpenClaim={openClaimById}
+                onBack={goToClaims}
+                onDelete={() => setDeleteTarget(active)}
               />
             ) : (
-              <section className="welcome-panel">
-                {totalClaims > 0 || claims.length > 0 ? (
-                  <>
-                    <h1>Select a claim from the priority queue</h1>
-                    <p>
-                      Open a claim on the left to inspect cross-document checks,
-                      review verbatim quotes, and record your decision.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <div className="empty">
-                      <strong>Start with one claim</strong>
-                    </div>
-                    <p>
-                      Upload a claim bundle or load a synthetic fixture to begin
-                      verification.
-                    </p>
-                    <button
-                      type="button"
-                      className="button primary"
-                      onClick={() => setEditor(true)}
-                    >
-                      Upload first claim
-                    </button>
-                  </>
-                )}
-              </section>
+              <ClaimsView
+                claims={claims}
+                totalClaims={totalClaims}
+                filters={filters}
+                draftClaimIds={draftClaimIds}
+                busy={busy}
+                onNewClaim={() => setEditor(true)}
+                onOpenClaim={openClaimById}
+                onDeleteClaim={setDeleteTarget}
+                onDeleteAll={() => setDeleteTarget("all")}
+                onFiltersChange={(patch) =>
+                  setFilters((previous) => ({ ...previous, ...patch }))
+                }
+                onClearFilters={() => setFilters(DEFAULT_FILTERS)}
+              />
             )}
           </div>
         )}
@@ -503,6 +513,15 @@ export default function App() {
           />
         )}
       </main>
+      {deleteTarget !== null && (
+        <DeleteClaimsDialog
+          title={deleteTarget === "all" ? undefined : deleteTarget.title}
+          allWorkspaceClaims={!authEnabled || user?.role === "admin"}
+          busy={busy}
+          onConfirm={handleDeleteClaims}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }

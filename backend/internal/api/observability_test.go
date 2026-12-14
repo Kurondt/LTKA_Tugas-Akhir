@@ -11,7 +11,7 @@ import (
 
 func TestLivenessMetricsAndSafeStructuredLogging(t *testing.T) {
 	var logBuf bytes.Buffer
-	srv := NewServer(nil, NewWorker("http://127.0.0.1:1"), "")
+	srv := NewServer(nil, NewWorker("http://127.0.0.1:1"))
 	srv.Logger = slog.New(slog.NewJSONHandler(&logBuf, nil))
 	handler := srv.Handler()
 

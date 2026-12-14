@@ -2,15 +2,8 @@ import type { ReviewDecision } from "./api";
 
 export const MAX_FILES = 10;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const CLAIM_EXTENSIONS = [
-  ".pdf",
-  ".txt",
-  ".md",
-  ".png",
-  ".jpg",
-  ".jpeg",
-];
-export const REF_EXTENSIONS = [".pdf", ".txt", ".md"];
+export const CLAIM_EXTENSIONS = [".pdf"];
+export const REF_EXTENSIONS = [".pdf"];
 
 export function formatDate(value: string): string {
   const parsed = new Date(value);
@@ -29,6 +22,19 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function appendSelectedFiles(
+  current: File[],
+  incoming: FileList | File[] | null,
+): File[] {
+  const names = new Set(current.map((file) => file.name));
+  const additions = Array.from(incoming ?? []).filter((file) => {
+    if (names.has(file.name)) return false;
+    names.add(file.name);
+    return true;
+  });
+  return additions.length ? [...current, ...additions] : current;
 }
 
 export function validateFileList(

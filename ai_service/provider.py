@@ -1,3 +1,4 @@
+import asyncio
 import json
 from enum import StrEnum
 from typing import Any
@@ -21,6 +22,8 @@ class ModelErrorCode(StrEnum):
     EXTRACTION_SCHEMA = "extraction_schema_invalid"
     EXTRACTION_DATE = "extraction_date_unverified"
     EXTRACTION_CURRENCY = "extraction_currency_unverified"
+    CONTEXT_LIMIT = "model_context_limit"
+    TRUNCATED_RESPONSE = "model_response_truncated"
 
 
 class ModelError(Exception):
@@ -37,8 +40,13 @@ class ModelClient:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.last_usage: dict[str, Any] | None = None
+        self._request_slots = asyncio.Semaphore(settings.processing_concurrency)
 
     async def json(self, system: str, user) -> dict:
+        async with self._request_slots:
+            return await self._json(system, user)
+
+    async def _json(self, system: str, user) -> dict:
         self.last_usage = None
         s = self.settings
         if not s.ai_ready:
@@ -74,6 +82,11 @@ class ModelClient:
                     code=ModelErrorCode.HTTP_ERROR,
                 )
             envelope = response.json()
+            if envelope["choices"][0].get("finish_reason") in {"length", "content_filter"}:
+                raise ModelError(
+                    "The model response was incomplete. Reduce document size or review provider limits.",
+                    code=ModelErrorCode.TRUNCATED_RESPONSE,
+                )
             usage = envelope.get("usage")
             self.last_usage = usage if isinstance(usage, dict) else None
             raw = envelope["choices"][0]["message"]["content"]
@@ -171,6 +184,14 @@ class ModelClient:
             return [], [
                 "Diagnosis–procedure review was not performed: no relevant knowledge base references were found."
             ]
+        if (
+            sum(len(d.raw_text) for d in documents) + sum(len(r["text"]) for r in references)
+            > 120000
+        ):
+            raise ModelError(
+                "The clinical review context exceeds 120,000 characters. Split the claim bundle.",
+                code=ModelErrorCode.CONTEXT_LIMIT,
+            )
         # Full text only for current claim; historical patient data is not needed for clinical RAG.
         docs = [
             {**d.model_dump(mode="json"), "source_id": f"doc:{i}"}
@@ -184,7 +205,7 @@ class ModelClient:
             "Code dictionaries alone do not establish whether a diagnosis and procedure are appropriate together. Do not infer a mismatch merely from absent guidance or missing eligibility details. "
             "Return {findings:[{code:'clinical_mismatch',category:'Diagnosis and procedure',severity:'medium',title:str,"
             "explanation:str,evidence:[{source:str,quote:str}]}]}. source must be a document source_id or reference chunk id. "
-            "quote must be verbatim text from document raw_text or reference text. Return empty findings if evidence is insufficient. "
+            "quote must be verbatim text from document raw_text or reference text. Return at most ten findings. Return empty findings if evidence is insufficient. "
             "Do not conclude fraud. Write explanations in English and preserve source quotations verbatim.",
             json.dumps({"documents": docs, "references": references}, ensure_ascii=False),
         )
@@ -195,7 +216,9 @@ class ModelClient:
         candidates = result.get("findings")
         if not isinstance(candidates, list):
             raise ModelError("The model findings list is invalid.")
-        for candidate in candidates[:10]:
+        if len(candidates) > 10:
+            raise ModelError("The model returned more findings than the supported limit.")
+        for candidate in candidates:
             try:
                 finding = Finding.model_validate(
                     {**candidate, "origin": "model", "code": "clinical_mismatch"}

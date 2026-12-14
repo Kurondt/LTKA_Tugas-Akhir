@@ -48,6 +48,20 @@ class Evidence(BaseModel):
     quote: str
 
 
+class ReferenceChunk(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
+    filename: str = Field(min_length=1, max_length=200)
+    page: int = Field(ge=1)
+    text: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("id")
+    @classmethod
+    def separate_document_ids(cls, value: str) -> str:
+        if value.startswith("doc:"):
+            raise ValueError("Reference IDs must not use the reserved document prefix.")
+        return value
+
+
 class Finding(BaseModel):
     code: str
     category: str
@@ -56,3 +70,20 @@ class Finding(BaseModel):
     explanation: str
     evidence: list[Evidence]
     origin: Literal["rule", "model"] = "rule"
+
+
+class ClinicalAssessment(BaseModel):
+    source: str
+    status: Literal["findings_supported", "no_supported_findings", "insufficient_evidence"]
+    reason: str
+    reference_ids: list[str] = Field(default_factory=list)
+
+
+ClinicalReviewStatus = Literal[
+    "findings_supported", "no_supported_findings", "insufficient_evidence", "not_run"
+]
+
+
+class ClinicalReview(BaseModel):
+    status: ClinicalReviewStatus
+    assessments: list[ClinicalAssessment] = Field(default_factory=list)

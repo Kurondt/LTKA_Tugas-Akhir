@@ -23,7 +23,7 @@ body:
         - Knowledge base or reference assistant
         - Go API or database
         - Python AI service or document extraction
-        - Synthea dataset preparation
+        - PDF dataset preparation
         - Docker or configuration
         - Other
     validations:

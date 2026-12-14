@@ -3,11 +3,9 @@ import type { ClaimDocument } from "../api";
 
 interface DocumentFormEditorProps {
   documents: ClaimDocument[];
-  documentJSON: string;
   previewFilesByName?: Record<string, File>;
   onPreviewFile?: (file: File) => void;
   onDocumentsChange: (docs: ClaimDocument[]) => void;
-  onJsonChange: (raw: string) => void;
 }
 
 const DOC_TYPE_LABELS: Record<ClaimDocument["document_type"], string> = {
@@ -16,32 +14,6 @@ const DOC_TYPE_LABELS: Record<ClaimDocument["document_type"], string> = {
   medical_summary: "Medical summary",
   other: "Other",
 };
-
-function createBlankDocument(index: number): ClaimDocument {
-  return {
-    filename: `document-${index + 1}.pdf`,
-    document_type:
-      index === 0
-        ? "claim_form"
-        : index === 1
-          ? "receipt"
-          : index === 2
-            ? "medical_summary"
-            : "other",
-    patient_name: "",
-    participant_id: "",
-    invoice_number: "",
-    provider: "",
-    service_date: "",
-    registration_date: "",
-    diagnosis: "",
-    procedure: "",
-    total_amount: null,
-    currency: "IDR",
-    item_amounts: [],
-    raw_text: "",
-  };
-}
 
 function formatAmount(value: number, currency: string): string {
   return `${currency} ${value.toLocaleString("en-US")}`;
@@ -60,11 +32,9 @@ const CORE_TYPES: Array<{
 
 export function DocumentFormEditor({
   documents,
-  documentJSON,
   previewFilesByName,
   onPreviewFile,
   onDocumentsChange,
-  onJsonChange,
 }: DocumentFormEditorProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const safeIndex =
@@ -81,13 +51,6 @@ export function DocumentFormEditor({
       i === safeIndex ? { ...doc, ...patch } : doc,
     );
     onDocumentsChange(next);
-  }
-
-  function addDocument() {
-    if (documents.length >= 10) return;
-    const next = [...documents, createBlankDocument(documents.length)];
-    onDocumentsChange(next);
-    setActiveIndex(next.length - 1);
   }
 
   function removeDocument(index: number) {
@@ -185,15 +148,6 @@ export function DocumentFormEditor({
             </div>
           ))}
         </div>
-        {documents.length < 10 && (
-          <button
-            type="button"
-            className="button secondary compact"
-            onClick={addDocument}
-          >
-            + Add document
-          </button>
-        )}
       </div>
 
       {documents.length > 0 && (
@@ -275,7 +229,7 @@ export function DocumentFormEditor({
                 id="doc-filename"
                 maxLength={200}
                 value={current.filename}
-                onChange={(e) => updateCurrent({ filename: e.target.value })}
+                readOnly
               />
             </div>
             <div className="field">
@@ -496,7 +450,7 @@ export function DocumentFormEditor({
                   id="doc-raw-text"
                   rows={5}
                   value={current.raw_text}
-                  onChange={(e) => updateCurrent({ raw_text: e.target.value })}
+                  readOnly
                 />
               </div>
             </div>
@@ -505,29 +459,10 @@ export function DocumentFormEditor({
       ) : (
         <div className="doc-empty-box">
           <p className="clean-copy">
-            Extract uploaded files above, add a blank document, or load a
-            fixture below to review structured fields.
+            Upload and extract PDF documents above to review structured fields.
           </p>
         </div>
       )}
-
-      <details className="disclosure">
-        <summary>Advanced JSON</summary>
-        <div className="disclosure-body">
-          <div className="field">
-            <label htmlFor="document-json">
-              Review and correct structured data
-            </label>
-            <textarea
-              id="document-json"
-              rows={8}
-              spellCheck={false}
-              value={documentJSON}
-              onChange={(e) => onJsonChange(e.target.value)}
-            />
-          </div>
-        </div>
-      </details>
     </div>
   );
 }

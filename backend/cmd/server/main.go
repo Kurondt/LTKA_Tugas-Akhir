@@ -42,9 +42,8 @@ func main() {
 	if err = api.Migrate(db); err != nil {
 		log.Fatal("Cannot migrate PostgreSQL schema: ", err)
 	}
-	dataset := env("DATASET_PATH", filepath.Join("..", "data", "cms", "cases.json"))
 	worker := api.NewWorkerWithToken(env("AI_SERVICE_URL", "http://127.0.0.1:8001"), os.Getenv("INTERNAL_API_TOKEN"))
-	srv := api.NewServer(db, worker, dataset)
+	srv := api.NewServer(db, worker)
 	srv.Logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	srv.AuthEnabled = envBool("AUTH_ENABLED")
 	srv.CookieSecure = envBool("COOKIE_SECURE")

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -55,7 +54,7 @@ func testDB(t *testing.T) *gorm.DB {
 	return tx
 }
 func TestValidationBeforeDependencies(t *testing.T) {
-	handler := NewServer(nil, nil, "").Handler()
+	handler := NewServer(nil, nil).Handler()
 	tests := []struct {
 		path string
 		body string
@@ -101,7 +100,7 @@ func TestPostgresClaimLifecycleAndWorkerFailure(t *testing.T) {
 		send(w, 200, Report{Documents: payload.Claim.Documents, Findings: []Finding{}, Warnings: []string{}, References: payload.Chunks, RiskScore: 0, Priority: "low", AIStatus: "completed", AnalysisMode: "ai", Disclaimer: "Heuristic priority."})
 	}))
 	defer worker.Close()
-	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+	handler := NewServer(db, NewWorker(worker.URL)).Handler()
 	input := map[string]any{"title": "Synthetic claim", "documents": []map[string]string{{"filename": "claim.txt"}}}
 	code, raw := request(t, handler, "POST", "/api/claims", input)
 	if code != 201 {
@@ -128,7 +127,7 @@ func TestPostgresClaimLifecycleAndWorkerFailure(t *testing.T) {
 		t.Fatalf("review: %d %s", code, raw)
 	}
 	// A new server instance reads the same PostgreSQL state, including the review relation.
-	reopened := NewServer(db, NewWorker(worker.URL), "").Handler()
+	reopened := NewServer(db, NewWorker(worker.URL)).Handler()
 	_, raw = request(t, reopened, "GET", "/api/claims/"+claim.ID, nil)
 	_ = json.Unmarshal(raw, &persisted)
 	if len(persisted.Reviews) != 1 || persisted.Reviews[0].Note != "Synthetic reviewer outcome." {
@@ -172,7 +171,7 @@ func TestPostgresKnowledgeDeduplicatesAndSurvivesWorkerOutage(t *testing.T) {
 		}
 		send(w, 200, map[string]any{"chunks": []ReferenceChunk{{ID: "synthetic-ref", Filename: "guide.md", Page: 1, Text: "Synthetic reference"}}})
 	}))
-	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+	handler := NewServer(db, NewWorker(worker.URL)).Handler()
 	for range 2 {
 		r := httptest.NewRequest("POST", "/api/knowledge", strings.NewReader("placeholder"))
 		r.Header.Set("Content-Type", "multipart/form-data; boundary=test")
@@ -192,39 +191,6 @@ func TestPostgresKnowledgeDeduplicatesAndSurvivesWorkerOutage(t *testing.T) {
 		t.Fatalf("Outage status: %d %s", code, raw)
 	}
 }
-func TestDatasetRoutesAreReadOnly(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "cases.json")
-	handler := NewServer(nil, nil, path).Handler()
-	code, _ := request(t, handler, "GET", "/api/datasets/synthea", nil)
-	if code != 404 {
-		t.Fatal("Unprepared dataset must return 404")
-	}
-	raw := `{"manifest":{"counts":{"prepared_cases":1}},"cases":[{"id":"synthetic","title":"Synthetic","documents":[{"filename":"a.txt","currency":"USD"}],"benchmark":{"variant":"baseline"}}]}`
-	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
-		t.Fatal(err)
-	}
-	code, data := request(t, handler, "GET", "/api/datasets/synthea", nil)
-	if code != 200 || bytes.Contains(data, []byte(`"documents"`)) {
-		t.Fatalf("Index must return summaries: %s", data)
-	}
-	code, data = request(t, handler, "GET", "/api/datasets/synthea/synthetic", nil)
-	if code != 200 || !bytes.Contains(data, []byte(`"currency":"USD"`)) {
-		t.Fatalf("Currency lost: %s", data)
-	}
-	code, _ = request(t, handler, "GET", "/api/datasets/synthea/missing", nil)
-	if code != 404 {
-		t.Fatal("Unknown case must return 404")
-	}
-	code, data = request(t, handler, "GET", "/api/datasets/prepared", nil)
-	if code != 200 || bytes.Contains(data, []byte(`"documents"`)) {
-		t.Fatalf("Prepared dataset index must return summaries: %d %s", code, data)
-	}
-	code, data = request(t, handler, "GET", "/api/datasets/prepared/synthetic", nil)
-	if code != 200 || !bytes.Contains(data, []byte(`"currency":"USD"`)) {
-		t.Fatalf("Prepared dataset must preserve USD: %d %s", code, data)
-	}
-}
-
 func TestIncompleteWorkerReportIsNotPersisted(t *testing.T) {
 	db := testDB(t)
 	worker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -235,7 +201,7 @@ func TestIncompleteWorkerReportIsNotPersisted(t *testing.T) {
 	if err := db.Model(&Claim{}).Count(&before).Error; err != nil {
 		t.Fatal(err)
 	}
-	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+	handler := NewServer(db, NewWorker(worker.URL)).Handler()
 	code, raw := request(t, handler, "POST", "/api/claims", map[string]any{"title": "Synthetic claim", "documents": []map[string]string{{"filename": "synthetic.txt"}}})
 	if code != 502 {
 		t.Fatalf("Expected HTTP 502 for incomplete report, got %d %s", code, raw)
@@ -249,7 +215,7 @@ func TestIncompleteWorkerReportIsNotPersisted(t *testing.T) {
 }
 
 func TestClaimsQueryValidationBeforeDB(t *testing.T) {
-	handler := NewServer(nil, nil, "").Handler()
+	handler := NewServer(nil, nil).Handler()
 	invalidPaths := []string{
 		"/api/claims?sort=invalid",
 		"/api/claims?priority=critical",
@@ -314,7 +280,7 @@ func TestPostgresTriageQueueResubmissionAndKnowledgeDelete(t *testing.T) {
 	}))
 	defer worker.Close()
 
-	handler := NewServer(db, NewWorker(worker.URL), "").Handler()
+	handler := NewServer(db, NewWorker(worker.URL)).Handler()
 
 	created := map[string]Claim{}
 	for _, title := range []string{"Low Claim Alpha", "High Claim Beta", "Medium Claim Gamma"} {

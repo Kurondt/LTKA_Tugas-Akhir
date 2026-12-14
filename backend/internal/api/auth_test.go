@@ -74,7 +74,7 @@ func TestPostgresAuthRBACAndReviewerAuditTrail(t *testing.T) {
 	}))
 	defer worker.Close()
 
-	srv := NewServer(db, NewWorker(worker.URL), "")
+	srv := NewServer(db, NewWorker(worker.URL))
 	srv.AuthEnabled = true
 	if err := srv.Auth.EnsureUser(context.Background(), "verifier1", "Dr. Sari", auth.RoleVerifier, "verifier-pass-123"); err != nil {
 		t.Fatal(err)
@@ -160,6 +160,14 @@ func TestPostgresAuthRBACAndReviewerAuditTrail(t *testing.T) {
 	rec = authedRequest(verifierCookie, "DELETE", "/api/knowledge/policy.pdf", "", "")
 	if rec.Code != 403 {
 		t.Fatalf("verifier DELETE /api/knowledge: expected 403, got %d", rec.Code)
+	}
+	rec = authedRequest(verifierCookie, "DELETE", "/api/knowledge", "application/json", `{"confirmation":"DELETE_ALL_REFERENCES"}`)
+	if rec.Code != 403 {
+		t.Fatalf("verifier cannot delete all references: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = authedRequest(adminCookie, "DELETE", "/api/knowledge", "application/json", `{}`)
+	if rec.Code != 422 {
+		t.Fatalf("admin bulk deletion still requires confirmation: %d", rec.Code)
 	}
 
 	// Admin CAN upload, Verifier CAN inspect content, and Admin CAN delete knowledge.

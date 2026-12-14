@@ -9,7 +9,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"sentinel/backend/internal/auth"
 	"sentinel/backend/internal/storage"
 	"strconv"
@@ -24,7 +23,6 @@ import (
 type Server struct {
 	DB           *gorm.DB
 	Worker       *Worker
-	DatasetPath  string
 	Auth         *auth.Service
 	AuthEnabled  bool
 	CookieSecure bool
@@ -33,13 +31,12 @@ type Server struct {
 	Metrics      *Metrics
 }
 
-func NewServer(db *gorm.DB, worker *Worker, datasetPath string) *Server {
+func NewServer(db *gorm.DB, worker *Worker) *Server {
 	return &Server{
-		DB:          db,
-		Worker:      worker,
-		DatasetPath: datasetPath,
-		Auth:        auth.NewService(db),
-		Metrics:     &Metrics{},
+		DB:      db,
+		Worker:  worker,
+		Auth:    auth.NewService(db),
+		Metrics: &Metrics{},
 	}
 }
 func (s *Server) Handler() http.Handler {
@@ -54,18 +51,18 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/extract", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, false) })
 	mux.HandleFunc("POST /api/knowledge", func(w http.ResponseWriter, r *http.Request) { s.upload(w, r, true) })
 	mux.HandleFunc("GET /api/knowledge", s.knowledge)
+	mux.HandleFunc("DELETE /api/knowledge", s.deleteAllKnowledge)
 	mux.HandleFunc("GET /api/knowledge/{filename}", s.knowledgeDocument)
+	mux.HandleFunc("GET /api/knowledge/files/{file}", s.serveReferenceFile)
 	mux.HandleFunc("DELETE /api/knowledge/{filename}", s.deleteKnowledge)
 	mux.HandleFunc("POST /api/claims", s.analyze)
 	mux.HandleFunc("GET /api/claims", s.claims)
+	mux.HandleFunc("DELETE /api/claims", s.deleteAllClaims)
+	mux.HandleFunc("DELETE /api/claims/{id}", s.deleteClaim)
 	mux.HandleFunc("GET /api/claims/{id}", s.claim)
 	mux.HandleFunc("GET /api/claims/{id}/files/{file}", s.serveClaimFile)
 	mux.HandleFunc("POST /api/claims/{id}/reviews", s.review)
 	mux.HandleFunc("POST /api/chat", s.chat)
-	mux.HandleFunc("GET /api/datasets/synthea", s.dataset)
-	mux.HandleFunc("GET /api/datasets/synthea/{id}", s.dataset)
-	mux.HandleFunc("GET /api/datasets/prepared", s.dataset)
-	mux.HandleFunc("GET /api/datasets/prepared/{id}", s.dataset)
 	return s.withObservability(s.withAuth(mux))
 }
 func send(w http.ResponseWriter, status int, value any) {
@@ -136,6 +133,10 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, knowledge bool) 
 		s.extractWithStorage(w, r, contentType)
 		return
 	}
+	if knowledge && s.Storage != nil && s.DB != nil {
+		s.indexReferencePDFs(w, r)
+		return
+	}
 	path := "/internal/extract"
 	if knowledge {
 		path = "/internal/knowledge/prepare"
@@ -161,7 +162,12 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, knowledge bool) 
 		fail(w, 422, "No reference text was found.")
 		return
 	}
-	if err := s.DB.WithContext(r.Context()).Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(prepared.Chunks, 100).Error; err != nil {
+	if err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockKnowledgeCollection(tx, false); err != nil {
+			return err
+		}
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(prepared.Chunks, 100).Error
+	}); err != nil {
 		fail(w, 500, "Could not save references.")
 		return
 	}
@@ -204,10 +210,23 @@ func (s *Server) knowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	for _, chunk := range chunks {
 		seenPages[chunk.Page] = struct{}{}
 	}
+	var file ReferenceFile
+	var original *ReferenceFile
+	if s.Storage != nil {
+		err := s.DB.WithContext(r.Context()).First(&file, "filename = ?", filename).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(w, 500, "Could not load original reference metadata.")
+			return
+		}
+		if err == nil {
+			original = &file
+		}
+	}
 	send(w, 200, map[string]any{
 		"filename": filename,
 		"pages":    len(seenPages),
 		"chunks":   chunks,
+		"file":     original,
 	})
 }
 func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -218,7 +237,17 @@ func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 	var deleted int64
 	var total int64
+	var original ReferenceFile
 	err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockKnowledgeCollection(tx, false); err != nil {
+			return err
+		}
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", filename).Error; err != nil {
+			return err
+		}
+		if err := tx.First(&original, "filename = ?", filename).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
 		res := tx.Where("filename = ?", filename).Delete(&ReferenceChunk{})
 		if res.Error != nil {
 			return res.Error
@@ -226,6 +255,9 @@ func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
 		deleted = res.RowsAffected
 		if deleted == 0 {
 			return gorm.ErrRecordNotFound
+		}
+		if err := tx.Where("filename = ?", filename).Delete(&ReferenceFile{}).Error; err != nil {
+			return err
 		}
 		return tx.Model(&ReferenceChunk{}).Count(&total).Error
 	})
@@ -236,6 +268,9 @@ func (s *Server) deleteKnowledge(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, 500, "Could not delete the reference.")
 		return
+	}
+	if original.StorageKey != "" && s.Storage != nil {
+		s.removeReferenceObject(original.StorageKey)
 	}
 	send(w, 200, map[string]any{"filename": filename, "deleted_chunks": deleted, "total_chunks": total})
 }
@@ -249,12 +284,24 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		fail(w, 422, "Provide a title of 1-200 characters and 1-10 documents.")
 		return
 	}
-	history, err := loadCandidateHistory(r.Context(), s.DB, request.Documents)
+	if request.UploadID != nil {
+		uid := strings.TrimSpace(*request.UploadID)
+		var count int64
+		if err := s.DB.WithContext(r.Context()).Model(&ClaimFile{}).Scopes(s.uploadScope(r)).Where("upload_id = ? AND claim_id IS NULL", uid).Count(&count).Error; err != nil {
+			fail(w, 500, "Could not validate the upload.")
+			return
+		}
+		if uid == "" || count == 0 {
+			fail(w, 404, "Upload not found or already used.")
+			return
+		}
+	}
+	history, err := loadCandidateHistory(r.Context(), s.DB, request.Documents, s.claimScope(r.Context()))
 	if err != nil {
 		fail(w, 500, "Could not load claim history.")
 		return
 	}
-	chunks, err := loadCandidateChunks(r.Context(), s.DB, buildClaimReferenceQuery(request.Documents))
+	chunks, err := loadClaimCandidateChunks(r.Context(), s.DB, request.Documents)
 	if err != nil {
 		fail(w, 500, "Could not load references.")
 		return
@@ -281,8 +328,14 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claim := Claim{ID: hex.EncodeToString(identifier), CreatedAt: time.Now().UTC(), Title: request.Title, Report: report}
+	if user, ok := auth.UserFromContext(r.Context()); ok {
+		claim.OwnerID = &user.ID
+	}
 	lookupKeys := extractLookupKeys(claim.ID, claim.Documents)
 	if err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockClaimCollection(tx, false); err != nil {
+			return err
+		}
 		if err := tx.Create(&claim).Error; err != nil {
 			return err
 		}
@@ -293,10 +346,14 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		}
 		if request.UploadID != nil && strings.TrimSpace(*request.UploadID) != "" {
 			uid := strings.TrimSpace(*request.UploadID)
-			if err := tx.Model(&ClaimFile{}).
+			result := tx.Model(&ClaimFile{}).Scopes(s.uploadScope(r)).
 				Where("upload_id = ? AND claim_id IS NULL", uid).
-				Update("claim_id", claim.ID).Error; err != nil {
-				return err
+				Update("claim_id", claim.ID)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
 			}
 			if err := tx.Where("claim_id = ?", claim.ID).Order("created_at, id").Find(&claim.Files).Error; err != nil {
 				return err
@@ -304,6 +361,10 @@ func (s *Server) analyze(w http.ResponseWriter, r *http.Request) {
 		}
 		return nil
 	}); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(w, 404, "Upload not found or already used.")
+			return
+		}
 		fail(w, 500, "Could not save the analyzed claim.")
 		return
 	}
@@ -370,7 +431,7 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 		offset = parsed
 	}
 
-	base := s.DB.WithContext(r.Context()).Table("claims").
+	base := s.DB.WithContext(r.Context()).Table("claims").Scopes(s.claimScope(r.Context())).
 		Joins("LEFT JOIN LATERAL (SELECT id, created_at, decision, note, related_claim_id, reviewer_name FROM reviews WHERE reviews.claim_id = claims.id ORDER BY created_at DESC, id DESC LIMIT 1) AS lr ON true")
 	if priority != "" {
 		base = base.Where("claims.priority = ?", priority)
@@ -455,7 +516,7 @@ func (s *Server) claims(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) loadClaim(w http.ResponseWriter, r *http.Request) (Claim, bool) {
 	var claim Claim
-	err := s.DB.WithContext(r.Context()).
+	err := s.DB.WithContext(r.Context()).Scopes(s.claimScope(r.Context())).
 		Preload("Reviews", func(db *gorm.DB) *gorm.DB { return db.Order("id") }).
 		Preload("Files", func(db *gorm.DB) *gorm.DB { return db.Order("created_at, id") }).
 		First(&claim, "id = ?", r.PathValue("id")).Error
@@ -502,7 +563,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			var count int64
-			if err := s.DB.WithContext(r.Context()).Model(&Claim{}).Where("id = ?", trimmed).Count(&count).Error; err != nil {
+			if err := s.DB.WithContext(r.Context()).Model(&Claim{}).Scopes(s.claimScope(r.Context())).Where("id = ?", trimmed).Count(&count).Error; err != nil {
 				fail(w, 500, "Could not validate the related claim.")
 				return
 			}
@@ -520,7 +581,20 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 		review.ReviewerID = &uid
 		review.ReviewerName = &uname
 	}
-	if err := s.DB.WithContext(r.Context()).Create(&review).Error; err != nil {
+	if err := s.DB.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if err := lockClaimCollection(tx, false); err != nil {
+			return err
+		}
+		var current Claim
+		if err := tx.Scopes(s.claimScope(r.Context())).First(&current, "id = ?", claim.ID).Error; err != nil {
+			return err
+		}
+		return tx.Create(&review).Error
+	}); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			fail(w, 404, "Claim not found.")
+			return
+		}
 		fail(w, 500, "Could not save the review.")
 		return
 	}
@@ -554,43 +628,4 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.forward(w, r, "/internal/chat", map[string]any{"question": input.Question, "documents": docs, "chunks": chunks})
-}
-func (s *Server) dataset(w http.ResponseWriter, r *http.Request) {
-	raw, err := os.ReadFile(s.DatasetPath)
-	if errors.Is(err, os.ErrNotExist) {
-		fail(w, 404, "Prepare a dataset first: uv run python -m scripts.prepare_cms --download. Set DATASET_PATH to the prepared cases.json file.")
-		return
-	}
-	if err != nil {
-		fail(w, 500, "Could not read the prepared dataset.")
-		return
-	}
-	var data struct {
-		Manifest json.RawMessage `json:"manifest"`
-		Cases    []struct {
-			ID        string          `json:"id"`
-			Title     string          `json:"title"`
-			Documents []Document      `json:"documents"`
-			Benchmark json.RawMessage `json:"benchmark"`
-		} `json:"cases"`
-	}
-	if json.Unmarshal(raw, &data) != nil || data.Manifest == nil || data.Cases == nil {
-		fail(w, 500, "The prepared dataset is invalid. Prepare it again.")
-		return
-	}
-	if id := r.PathValue("id"); id != "" {
-		for _, item := range data.Cases {
-			if item.ID == id {
-				send(w, 200, item)
-				return
-			}
-		}
-		fail(w, 404, "Dataset case not found.")
-		return
-	}
-	cases := make([]map[string]string, 0, len(data.Cases))
-	for _, item := range data.Cases {
-		cases = append(cases, map[string]string{"id": item.ID, "title": item.Title})
-	}
-	send(w, 200, map[string]any{"manifest": data.Manifest, "cases": cases})
 }

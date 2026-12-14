@@ -35,12 +35,12 @@ export interface ReviewDraft {
 interface ClaimDossierProps {
   claim: Claim;
   draft: ReviewDraft;
-  decisionStatusMsg?: string;
-  decisionError?: string;
   busy: boolean;
   onDraftChange: (patch: Partial<ReviewDraft>) => void;
   onSubmitReview: (draft: ReviewDraft) => void;
   onOpenClaim: (claimId: string) => void;
+  onBack: () => void;
+  onDelete: () => void;
 }
 
 function classifyFindingStep(finding: Finding): StepId {
@@ -113,9 +113,11 @@ function computeVerificationSteps(claim: Claim): VerificationStep[] {
   const clinicalStatus: StepStatus =
     buckets.clinical.length > 0
       ? "flagged"
-      : claim.ai_status === "completed"
-        ? "verified"
-        : "pending";
+      : claim.clinical_review?.status === "insufficient_evidence"
+        ? "pending"
+        : claim.ai_status === "completed"
+          ? "verified"
+          : "pending";
   const decisionStatus: StepStatus =
     latestDecision === "reviewed" ||
     latestDecision === "acknowledged_resubmission"
@@ -185,14 +187,35 @@ function computeVerificationSteps(claim: Claim): VerificationStep[] {
     },
   ];
 
-  return defs.map((d) => ({
-    id: d.id,
-    number: d.number,
-    label: d.label,
-    status: d.status,
-    count: d.count,
-    statusText: stepStatusSummary(d.status, d.count, d.decisionLabel),
-  }));
+  return defs.map((d) => {
+    const availability =
+      d.id === "decision" ? undefined : claim.verification?.[d.id];
+    const unrecorded =
+      d.id !== "decision" && availability === undefined && d.count === 0;
+    const status: StepStatus =
+      availability === "insufficient_evidence" || unrecorded
+        ? "pending"
+        : availability === "flagged"
+          ? "flagged"
+          : d.status;
+    const statusText = unrecorded
+      ? "Not recorded"
+      : availability === "insufficient_evidence" ||
+          (d.id === "clinical" &&
+            claim.clinical_review?.status === "insufficient_evidence")
+        ? "Insufficient evidence"
+        : d.id === "clinical" && status === "verified"
+          ? "No supported findings"
+          : stepStatusSummary(status, d.count, d.decisionLabel);
+    return {
+      id: d.id,
+      number: d.number,
+      label: d.label,
+      status,
+      count: d.count,
+      statusText,
+    };
+  });
 }
 
 function StepIcon({ status }: { status: StepStatus }) {
@@ -294,12 +317,12 @@ function References({ items }: { items: Reference[] }) {
 export function ClaimDossier({
   claim,
   draft,
-  decisionStatusMsg,
-  decisionError,
   busy,
   onDraftChange,
   onSubmitReview,
   onOpenClaim,
+  onBack,
+  onDelete,
 }: ClaimDossierProps) {
   const [selectedStep, setSelectedStep] = useState<StepId | null>(null);
   const [previewFile, setPreviewFile] = useState<ClaimFile | null>(null);
@@ -329,6 +352,24 @@ export function ClaimDossier({
 
   return (
     <section className="dossier" aria-label="Claim results">
+      <nav className="claim-toolbar" aria-label="Claim actions">
+        <button
+          type="button"
+          className="link-button"
+          disabled={busy}
+          onClick={onBack}
+        >
+          Back to claims
+        </button>
+        <button
+          type="button"
+          className="button danger compact"
+          disabled={busy}
+          onClick={onDelete}
+        >
+          Delete claim
+        </button>
+      </nav>
       <header className="case-header">
         <div className="case-header-copy">
           <h1>{claim.title}</h1>
@@ -508,12 +549,8 @@ export function ClaimDossier({
           <div className="sheet-header">
             <h2>6. Verifier decision</h2>
           </div>
-          {decisionStatusMsg && (
-            <div className="inline-success" role="status">
-              {decisionStatusMsg}
-            </div>
-          )}
           <form
+            noValidate
             className="decision-form"
             onSubmit={(e) => {
               e.preventDefault();
@@ -584,11 +621,6 @@ export function ClaimDossier({
                 onChange={(e) => onDraftChange({ note: e.target.value })}
               />
             </div>
-            {decisionError && (
-              <div className="inline-error" role="alert">
-                {decisionError}
-              </div>
-            )}
             <button
               type="submit"
               className="button primary full-width"

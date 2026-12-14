@@ -1,37 +1,15 @@
-import type {
-  ClaimSort,
-  ClaimSummary,
-  PriorityFilter,
-  ReviewStatusFilter,
-  User,
-} from "../api";
-import { reviewStatusBadgeText } from "../helpers";
-
-export interface TriageFilters {
-  sort: ClaimSort;
-  priority: PriorityFilter;
-  review_status: ReviewStatusFilter;
-  search: string;
-  limit: number;
-  offset: number;
-}
+import type { Health, User } from "../api";
 
 interface SidebarProps {
   view: "claims" | "knowledge";
-  claims: ClaimSummary[];
   totalClaims: number;
   knowledgeCount: number;
-  activeClaimId?: string;
-  draftClaimIds: Set<string>;
-  filters: TriageFilters;
   busy: boolean;
   user: User | null;
+  health: Health | undefined;
+  healthUnavailable: boolean;
   onSelectHome: () => void;
   onSelectView: (view: "claims" | "knowledge") => void;
-  onNewClaim: () => void;
-  onOpenClaim: (id: string) => void;
-  onFiltersChange: (patch: Partial<TriageFilters>) => void;
-  onTestAi: () => void;
   onLogout: () => void;
 }
 
@@ -72,29 +50,30 @@ function IconBook() {
 
 export function Sidebar({
   view,
-  claims,
   totalClaims,
   knowledgeCount,
-  activeClaimId,
-  draftClaimIds,
-  filters,
   busy,
   user,
+  health,
+  healthUnavailable,
   onSelectHome,
   onSelectView,
-  onNewClaim,
-  onOpenClaim,
-  onFiltersChange,
-  onTestAi,
   onLogout,
 }: SidebarProps) {
-  const hasFilters = Boolean(
-    filters.priority || filters.review_status || filters.search.trim(),
-  );
-  const pageStart = totalClaims === 0 ? 0 : filters.offset + 1;
-  const pageEnd = Math.min(filters.offset + claims.length, totalClaims);
-  const canPrev = filters.offset > 0;
-  const canNext = filters.offset + filters.limit < totalClaims;
+  const aiState =
+    healthUnavailable || (health && !health.ai_available)
+      ? "unavailable"
+      : !health
+        ? "checking"
+        : health.ai_configured
+          ? "configured"
+          : "unconfigured";
+  const aiLabel = {
+    checking: "Checking AI status",
+    unavailable: "AI unavailable",
+    configured: "AI configured",
+    unconfigured: "AI not configured",
+  }[aiState];
 
   return (
     <aside className="sidebar" aria-label="Sentinel workspace navigation">
@@ -104,7 +83,7 @@ export function Sidebar({
         aria-label="Sentinel home"
         onClick={(e) => {
           e.preventDefault();
-          onSelectHome();
+          if (!busy) onSelectHome();
         }}
       >
         <svg
@@ -124,6 +103,7 @@ export function Sidebar({
           type="button"
           className={`nav ${view === "claims" ? "active" : ""}`}
           aria-current={view === "claims" ? "page" : undefined}
+          disabled={busy}
           onClick={() => onSelectView("claims")}
         >
           <IconClaims />
@@ -136,6 +116,7 @@ export function Sidebar({
           type="button"
           className={`nav ${view === "knowledge" ? "active" : ""}`}
           aria-current={view === "knowledge" ? "page" : undefined}
+          disabled={busy}
           onClick={() => onSelectView("knowledge")}
         >
           <IconBook />
@@ -145,170 +126,6 @@ export function Sidebar({
           </span>
         </button>
       </nav>
-
-      <section className="sidebar-queue" aria-label="Priority claim queue">
-        <div className="queue-header">
-          <h2>Priority queue</h2>
-          <button
-            type="button"
-            className="button primary compact"
-            onClick={onNewClaim}
-          >
-            + New claim
-          </button>
-        </div>
-
-        <div className="queue-controls" aria-label="Triage queue filters">
-          <input
-            type="search"
-            className="queue-input"
-            aria-label="Search claims"
-            placeholder="Search claim title…"
-            value={filters.search}
-            onChange={(e) =>
-              onFiltersChange({ search: e.target.value, offset: 0 })
-            }
-          />
-          <select
-            className="queue-select"
-            aria-label="Sort claims"
-            value={filters.sort}
-            onChange={(e) =>
-              onFiltersChange({
-                sort: e.target.value as ClaimSort,
-                offset: 0,
-              })
-            }
-          >
-            <option value="score_desc">Sort: Highest score</option>
-            <option value="priority_desc">Sort: Priority tier</option>
-            <option value="created_desc">Sort: Newest first</option>
-          </select>
-          <div className="queue-filter-row">
-            <select
-              className="queue-select"
-              aria-label="Filter by priority"
-              value={filters.priority}
-              onChange={(e) =>
-                onFiltersChange({
-                  priority: e.target.value as PriorityFilter,
-                  offset: 0,
-                })
-              }
-            >
-              <option value="">All priorities</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-            <select
-              className="queue-select"
-              aria-label="Filter by review status"
-              value={filters.review_status}
-              onChange={(e) =>
-                onFiltersChange({
-                  review_status: e.target.value as ReviewStatusFilter,
-                  offset: 0,
-                })
-              }
-            >
-              <option value="">All statuses</option>
-              <option value="unreviewed">Unreviewed</option>
-              <option value="needs_review">Needs review</option>
-              <option value="reviewed">Reviewed</option>
-              <option value="acknowledged_resubmission">Resubmission</option>
-            </select>
-          </div>
-        </div>
-
-        {claims.length ? (
-          <ul className="queue-list">
-            {claims.map((c) => {
-              const isSelected = activeClaimId === c.id && view === "claims";
-              const hasDraft = draftClaimIds.has(c.id);
-              const reviewLabel = reviewStatusBadgeText(
-                c.latest_review?.decision,
-              );
-              const reviewClass = (
-                c.latest_review?.decision ?? "unreviewed"
-              ).replaceAll("_", "-");
-              return (
-                <li
-                  className={`queue-item ${isSelected ? "selected" : ""}`}
-                  key={c.id}
-                >
-                  <div className="queue-item-main">
-                    <strong className="queue-title">{c.title}</strong>
-                    <span
-                      className={`queue-score ${c.priority}`}
-                      aria-label={`Priority ${c.risk_score} out of 100`}
-                    >
-                      {c.risk_score}
-                    </span>
-                  </div>
-                  <div className="queue-meta-row">
-                    <span className={`queue-review-pill ${reviewClass}`}>
-                      {reviewLabel}
-                    </span>
-                    {hasDraft && <span className="queue-draft">Draft</span>}
-                  </div>
-                  <div className="queue-item-actions">
-                    <span className={`queue-priority ${c.priority}`}>
-                      {c.priority}
-                    </span>
-                    <button
-                      type="button"
-                      className="queue-open"
-                      disabled={busy}
-                      onClick={() => onOpenClaim(c.id)}
-                    >
-                      View results
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="queue-empty">
-            {hasFilters
-              ? "No claims match these filters."
-              : "No claims submitted yet."}
-          </p>
-        )}
-
-        {(canPrev || canNext) && (
-          <div className="queue-pagination" aria-label="Queue pagination">
-            <span className="queue-page-info">
-              {pageStart}–{pageEnd} of {totalClaims}
-            </span>
-            <div className="queue-page-buttons">
-              <button
-                type="button"
-                className="queue-open"
-                disabled={busy || !canPrev}
-                onClick={() =>
-                  onFiltersChange({
-                    offset: Math.max(0, filters.offset - filters.limit),
-                  })
-                }
-              >
-                Prev
-              </button>
-              <button
-                type="button"
-                className="queue-open"
-                disabled={busy || !canNext}
-                onClick={() =>
-                  onFiltersChange({ offset: filters.offset + filters.limit })
-                }
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
 
       <div className="sidebar-bottom">
         {user && (
@@ -327,14 +144,20 @@ export function Sidebar({
             </button>
           </div>
         )}
-        <button
-          type="button"
-          className="sidebar-link"
-          disabled={busy}
-          onClick={onTestAi}
+        <div
+          className={`sidebar-ai-status ${aiState}`}
+          role="status"
+          aria-label="AI service status"
+          title="Service and configuration status. Model access is checked during extraction and analysis."
         >
-          Test AI connection
-        </button>
+          <span className="sidebar-ai-dot" aria-hidden="true" />
+          <div>
+            <span className="sidebar-ai-label">{aiLabel}</span>
+            {aiState === "configured" && health?.model && (
+              <span className="sidebar-ai-model">{health.model}</span>
+            )}
+          </div>
+        </div>
       </div>
     </aside>
   );
