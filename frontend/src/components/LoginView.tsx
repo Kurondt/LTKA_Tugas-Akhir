@@ -1,33 +1,34 @@
 import { useState } from "react";
 import { login } from "../api";
 import type { User } from "../api";
+import { useToast } from "../toast";
 
 interface LoginViewProps {
   onSuccess: (user: User) => void;
-  initialNotice?: string;
 }
 
-export function LoginView({ onSuccess, initialNotice }: LoginViewProps) {
+export function LoginView({ onSuccess }: LoginViewProps) {
+  const notify = useToast();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | undefined>(initialNotice);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = username.trim();
     if (!trimmed || !password) {
-      setError("Enter both username and password.");
+      notify("Enter both username and password.", "error");
       return;
     }
     setSubmitting(true);
-    setError(undefined);
     try {
       const result = await login(trimmed, password);
       onSuccess(result.user);
+      notify("Signed in.", "success");
     } catch (err) {
-      setError(
+      notify(
         err instanceof Error ? err.message : "Could not sign in. Try again.",
+        "error",
       );
     } finally {
       setSubmitting(false);
@@ -53,13 +54,11 @@ export function LoginView({ onSuccess, initialNotice }: LoginViewProps) {
           </div>
         </div>
 
-        {error && (
-          <div className="inline-error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <form className="form-stack" onSubmit={(e) => void handleSubmit(e)}>
+        <form
+          className="form-stack"
+          noValidate
+          onSubmit={(e) => void handleSubmit(e)}
+        >
           <div className="field">
             <label htmlFor="login-username">Username</label>
             <input

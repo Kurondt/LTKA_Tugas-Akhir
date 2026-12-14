@@ -90,6 +90,36 @@ export const claimSummarySchema = z.object({
 });
 
 export const claimSchema = claimSummarySchema.extend({
+  verification: z
+    .record(
+      z.enum(["identity", "dates", "duplicate", "total", "clinical"]),
+      z.enum(["flagged", "no_flags", "insufficient_evidence"]),
+    )
+    .nullable()
+    .optional(),
+  clinical_review: z
+    .object({
+      status: z.enum([
+        "findings_supported",
+        "no_supported_findings",
+        "insufficient_evidence",
+        "not_run",
+      ]),
+      assessments: z.array(
+        z.object({
+          source: z.string(),
+          status: z.enum([
+            "findings_supported",
+            "no_supported_findings",
+            "insufficient_evidence",
+          ]),
+          reason: z.string(),
+          reference_ids: z.array(z.string()),
+        }),
+      ),
+    })
+    .nullable()
+    .optional(),
   documents: documentsSchema,
   warnings: z.array(z.string()),
   references: z.array(referenceSchema),
@@ -139,6 +169,15 @@ export const knowledgeDocumentSchema = z.object({
   filename: z.string(),
   pages: z.number(),
   chunks: z.array(referenceSchema),
+  file: z
+    .object({
+      id: z.string(),
+      filename: z.string(),
+      size_bytes: z.number(),
+      sha256: z.string(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const deleteKnowledgeSchema = z.object({
@@ -147,23 +186,18 @@ export const deleteKnowledgeSchema = z.object({
   total_chunks: z.number(),
 });
 
-export const datasetSchema = z.object({
-  manifest: z.object({
-    source: z.string().optional(),
-    counts: z.object({
-      prepared_cases: z.number(),
-      selected_encounters: z.number().optional(),
-      selected_claims: z.number().optional(),
-    }),
-  }),
-  cases: z.array(z.object({ id: z.string(), title: z.string() })),
+const deleteAllKnowledgeSchema = z.object({
+  deleted_files: z.number().int().nonnegative(),
+  deleted_chunks: z.number().int().nonnegative(),
+  cleanup_failures: z.number().int().nonnegative(),
 });
 
-export const datasetCaseSchema = z.object({
-  title: z.string(),
-  documents: documentsSchema,
-  benchmark: z.object({ variant: z.string() }),
-});
+export function deleteAllKnowledge() {
+  return api("/api/knowledge", deleteAllKnowledgeSchema, {
+    ...post({ confirmation: "DELETE_ALL_REFERENCES" }),
+    method: "DELETE",
+  });
+}
 
 export const extractionSchema = z.object({
   documents: documentsSchema,
@@ -174,11 +208,6 @@ export const extractionSchema = z.object({
 });
 
 export const indexSchema = z.object({ total_chunks: z.number() });
-
-export const connectionSchema = z.object({
-  message: z.string(),
-  model: z.string(),
-});
 
 export type ClaimDocument = z.infer<typeof documentSchema>;
 export type Claim = z.infer<typeof claimSchema>;
@@ -191,7 +220,6 @@ export type Health = z.infer<typeof healthSchema>;
 export type User = z.infer<typeof userSchema>;
 export type Knowledge = z.infer<typeof knowledgeSchema>;
 export type KnowledgeDocument = z.infer<typeof knowledgeDocumentSchema>;
-export type Dataset = z.infer<typeof datasetSchema>;
 export type Evidence = z.infer<typeof evidenceSchema>;
 export type Reference = z.infer<typeof referenceSchema>;
 
@@ -313,6 +341,10 @@ export function fetchKnowledgeDocument(filename: string) {
   );
 }
 
+export function knowledgeFileUrl(fileId: string): string {
+  return `/api/knowledge/files/${encodeURIComponent(fileId)}`;
+}
+
 export function deleteKnowledge(filename: string) {
   return api(
     `/api/knowledge/${encodeURIComponent(filename)}`,
@@ -323,6 +355,17 @@ export function deleteKnowledge(filename: string) {
 
 export function claimFileUrl(claimId: string, fileRef: string): string {
   return `/api/claims/${encodeURIComponent(claimId)}/files/${encodeURIComponent(fileRef)}`;
+}
+
+export function deleteClaims(claimId?: string) {
+  return api(
+    claimId ? `/api/claims/${encodeURIComponent(claimId)}` : "/api/claims",
+    z.object({ deleted_claims: z.number(), cleanup_failures: z.number() }),
+    {
+      ...post({ confirmation: claimId ? "DELETE_CLAIM" : "DELETE_ALL_CLAIMS" }),
+      method: "DELETE",
+    },
+  );
 }
 
 export function post(data: unknown): RequestInit {
