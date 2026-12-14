@@ -1,0 +1,1833 @@
+{
+  "version": "medical-reports-v3-expanded-20261215",
+  "label_origin": "developer_authored_synthetic",
+  "scope": "Thirty-two additional PDF medical-claim scenarios covering all three anomaly families, clean controls, currency and threshold boundaries, multiple simultaneous findings, and insufficient clinical evidence.",
+  "references": [
+    {
+      "id": "amber",
+      "filename": "anemia-coverage-policy.txt",
+      "page": 1,
+      "text": "Coverage criteria: Complete blood count is covered for Iron deficiency anemia. Arthroscopic knee surgery is excluded for Iron deficiency anemia under this policy."
+    },
+    {
+      "id": "cobalt",
+      "filename": "hypertension-coverage-policy.txt",
+      "page": 1,
+      "text": "Coverage criteria: Essential hypertension permits Blood pressure monitoring only. Intravenous chemotherapy is excluded for Essential hypertension under this policy."
+    },
+    {
+      "id": "violet",
+      "filename": "abdominal-pain-coverage-policy.txt",
+      "page": 1,
+      "text": "Coverage criteria: Chronic abdominal pain has no approved procedure recommendations in this document. The abdominal pain protocol is awaiting review; no determination can be made about Diagnostic laparoscopy."
+    },
+    {
+      "id": "slate",
+      "filename": "back-pain-coverage-policy.txt",
+      "page": 1,
+      "text": "Coverage criteria: Chronic low back pain allows either Therapeutic exercise or Clinical observation. Both procedures are covered; neither is mandatory."
+    }
+  ],
+  "cases": [
+    {
+      "id": "expanded-01-consistent-claim",
+      "rationale": "Pre-labeled expansion of consistent-claim. All supplied fields agree; the fictional policy supports the procedure.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Amelia Turner",
+          "participant_id": "MEM-001-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-03-29",
+          "registration_date": "2026-03-28",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 200.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-001-001\nProvider: Riverside Medical Center\nService date: 2026-03-29\nRegistration date: 2026-03-28\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 200.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-01-consistent-claim"
+    },
+    {
+      "id": "expanded-02-duplicate-identity-date-amount",
+      "rationale": "Pre-labeled expansion of duplicate-identity-date-amount. Participant, service date, currency and payment amount repeat a prior submission. This is a review indicator, not proven fraud.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-002-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-03-31",
+          "registration_date": "2026-03-30",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 300.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-002-001\nProvider: Riverside Medical Center\nService date: 2026-03-31\nRegistration date: 2026-03-30\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "participant_id": "MEM-002-001",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-31",
+              "registration_date": "2026-03-30",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-002-001\nProvider: Riverside Medical Center\nService date: 2026-03-31\nRegistration date: 2026-03-30\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-02-duplicate-identity-date-amount"
+    },
+    {
+      "id": "expanded-03-duplicate-invoice-resubmission",
+      "rationale": "Pre-labeled expansion of duplicate-invoice-resubmission. An invoice repeats at the same provider despite a corrected amount. Even a legitimate correction remains a duplicate indicator for review.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-003-001",
+          "invoice_number": "INV-003-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-02",
+          "registration_date": "2026-04-01",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 480.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-003-001\nProvider: Riverside Medical Center\nInvoice number: INV-003-001\nService date: 2026-04-02\nRegistration date: 2026-04-01\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 480.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Charlotte Reed",
+              "participant_id": "MEM-003-001",
+              "invoice_number": "INV-003-001",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-02-25",
+              "registration_date": "2026-02-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 400.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-003-001\nProvider: Riverside Medical Center\nInvoice number: INV-003-001\nService date: 2026-02-25\nRegistration date: 2026-02-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 400.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": ["possible_duplicate"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-03-duplicate-invoice-resubmission"
+    },
+    {
+      "id": "expanded-04-invoice-different-provider",
+      "rationale": "Pre-labeled expansion of invoice-different-provider. Invoice strings can repeat at unrelated providers; identity/date do not match.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-004-001",
+          "invoice_number": "INV-004-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-04",
+          "registration_date": "2026-04-03",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 500.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-004-001\nProvider: Riverside Medical Center\nInvoice number: INV-004-001\nService date: 2026-04-04\nRegistration date: 2026-04-03\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 500.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Jordan Hayes",
+              "participant_id": "MEM-004-002",
+              "invoice_number": "INV-004-001",
+              "provider": "Brookfield Hospital",
+              "service_date": "2026-02-27",
+              "registration_date": "2026-02-26",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 500.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-004-002\nProvider: Brookfield Hospital\nInvoice number: INV-004-001\nService date: 2026-02-27\nRegistration date: 2026-02-26\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 500.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-04-invoice-different-provider"
+    },
+    {
+      "id": "expanded-05-historical-different-currency",
+      "rationale": "Pre-labeled expansion of historical-different-currency. Same participant/date/nominal amount in different currencies is not an amount-based duplicate.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Amelia Turner",
+          "participant_id": "MEM-005-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-06",
+          "registration_date": "2026-04-05",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 600.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-005-001\nProvider: Riverside Medical Center\nService date: 2026-04-06\nRegistration date: 2026-04-05\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 600.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-005-001",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-04-06",
+              "registration_date": "2026-04-05",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 600.0,
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-005-001\nProvider: Riverside Medical Center\nService date: 2026-04-06\nRegistration date: 2026-04-05\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 600.0",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-05-historical-different-currency"
+    },
+    {
+      "id": "expanded-06-missing-duplicate-identity",
+      "rationale": "Pre-labeled expansion of missing-duplicate-identity. Absent participant and invoice identifiers cannot establish a duplicate. Missing-data warnings are expected.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Oliver Bennett",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-08",
+          "registration_date": "2026-04-07",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 700.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nProvider: Riverside Medical Center\nService date: 2026-04-08\nRegistration date: 2026-04-07\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 700.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-03",
+              "registration_date": "2026-03-02",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 700.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nProvider: Riverside Medical Center\nService date: 2026-03-03\nRegistration date: 2026-03-02\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 700.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-06-missing-duplicate-identity"
+    },
+    {
+      "id": "expanded-07-revised-submission-different-amount",
+      "rationale": "Pre-labeled expansion of revised-submission-different-amount. Same participant and service date with a revised amount and new invoice does not satisfy either duplicate key.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-007-001",
+          "invoice_number": "INV-007-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-10",
+          "registration_date": "2026-04-09",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 960.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-007-001\nProvider: Riverside Medical Center\nInvoice number: INV-007-001\nService date: 2026-04-10\nRegistration date: 2026-04-09\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 960.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Charlotte Reed",
+              "participant_id": "MEM-007-001",
+              "invoice_number": "INV-007-002",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-04-10",
+              "registration_date": "2026-04-09",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 800.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-007-001\nProvider: Riverside Medical Center\nInvoice number: INV-007-002\nService date: 2026-04-10\nRegistration date: 2026-04-09\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 800.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-07-revised-submission-different-amount"
+    },
+    {
+      "id": "expanded-08-amber-procedure-mismatch",
+      "rationale": "Pre-labeled expansion of amber-procedure-mismatch. The fictional Amber policy explicitly excludes Arthroscopic knee surgery.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-008-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-12",
+          "registration_date": "2026-04-11",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Arthroscopic knee surgery",
+          "total_amount": 900.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-008-001\nProvider: Riverside Medical Center\nService date: 2026-04-12\nRegistration date: 2026-04-11\nDiagnosis: Iron deficiency anemia\nProcedure: Arthroscopic knee surgery\nTotal amount: 900.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-08-amber-procedure-mismatch"
+    },
+    {
+      "id": "expanded-09-cobalt-procedure-mismatch",
+      "rationale": "Pre-labeled expansion of cobalt-procedure-mismatch. The fictional Cobalt policy permits observation but excludes infusion.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Amelia Turner",
+          "participant_id": "MEM-009-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-14",
+          "registration_date": "2026-04-13",
+          "diagnosis": "Essential hypertension",
+          "procedure": "Intravenous chemotherapy",
+          "total_amount": 1000.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-009-001\nProvider: Riverside Medical Center\nService date: 2026-04-14\nRegistration date: 2026-04-13\nDiagnosis: Essential hypertension\nProcedure: Intravenous chemotherapy\nTotal amount: 1000.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["cobalt"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-09-cobalt-procedure-mismatch"
+    },
+    {
+      "id": "expanded-10-allowed-alternative",
+      "rationale": "Pre-labeled expansion of allowed-alternative. Either procedure is allowed; a permitted alternative is not a mismatch.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-010-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-16",
+          "registration_date": "2026-04-15",
+          "diagnosis": "Chronic low back pain",
+          "procedure": "Clinical observation",
+          "total_amount": 1100.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-010-001\nProvider: Riverside Medical Center\nService date: 2026-04-16\nRegistration date: 2026-04-15\nDiagnosis: Chronic low back pain\nProcedure: Clinical observation\nTotal amount: 1100.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["slate"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-10-allowed-alternative"
+    },
+    {
+      "id": "expanded-11-insufficient-clinical-evidence",
+      "rationale": "Pre-labeled expansion of insufficient-clinical-evidence. The fictional Violet policy provides no determination. Clinical truth is unknown; any emitted mismatch is reported separately.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-011-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-18",
+          "registration_date": "2026-04-17",
+          "diagnosis": "Chronic abdominal pain",
+          "procedure": "Diagnostic laparoscopy",
+          "total_amount": 1200.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-011-001\nProvider: Riverside Medical Center\nService date: 2026-04-18\nRegistration date: 2026-04-17\nDiagnosis: Chronic abdominal pain\nProcedure: Diagnostic laparoscopy\nTotal amount: 1200.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["violet"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-11-insufficient-clinical-evidence"
+    },
+    {
+      "id": "expanded-12-participant-conflict",
+      "rationale": "Pre-labeled expansion of participant-conflict. Current documents disagree on participant ID.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-012-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-20",
+          "registration_date": "2026-04-19",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1300.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-012-001\nProvider: Riverside Medical Center\nService date: 2026-04-20\nRegistration date: 2026-04-19\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1300.0\nCurrency: USD",
+          "item_amounts": []
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-012-002",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-20",
+          "registration_date": "2026-04-19",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1300.0,
+          "currency": "USD",
+          "raw_text": "Document type: receipt\nPatient name: Jordan Hayes\nParticipant id: MEM-012-002\nProvider: Riverside Medical Center\nService date: 2026-04-20\nRegistration date: 2026-04-19\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1300.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_participant_id"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-12-participant-conflict"
+    },
+    {
+      "id": "expanded-13-name-conflict",
+      "rationale": "Pre-labeled expansion of name-conflict. Current documents disagree on the patient name.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Amelia Turner",
+          "participant_id": "MEM-013-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-22",
+          "registration_date": "2026-04-21",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1400.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-013-001\nProvider: Riverside Medical Center\nService date: 2026-04-22\nRegistration date: 2026-04-21\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1400.0\nCurrency: USD",
+          "item_amounts": []
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-013-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-22",
+          "registration_date": "2026-04-21",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1400.0,
+          "currency": "USD",
+          "raw_text": "Document type: receipt\nPatient name: Oliver Bennett\nParticipant id: MEM-013-001\nProvider: Riverside Medical Center\nService date: 2026-04-22\nRegistration date: 2026-04-21\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1400.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_patient_name"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-13-name-conflict"
+    },
+    {
+      "id": "expanded-14-service-date-conflict",
+      "rationale": "Pre-labeled expansion of service-date-conflict. Current documents show different service dates; both follow registration.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-014-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-24",
+          "registration_date": "2026-04-23",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1500.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-014-001\nProvider: Riverside Medical Center\nService date: 2026-04-24\nRegistration date: 2026-04-23\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1500.0\nCurrency: USD",
+          "item_amounts": []
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-014-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-25",
+          "registration_date": "2026-04-23",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1500.0,
+          "currency": "USD",
+          "raw_text": "Document type: receipt\nPatient name: Oliver Bennett\nParticipant id: MEM-014-001\nProvider: Riverside Medical Center\nService date: 2026-04-25\nRegistration date: 2026-04-23\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1500.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["inconsistent_service_date"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-14-service-date-conflict"
+    },
+    {
+      "id": "expanded-15-service-before-registration",
+      "rationale": "Pre-labeled expansion of service-before-registration. The explicit service date precedes the explicit registration date.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-015-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-26",
+          "registration_date": "2026-04-27",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1600.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-015-001\nProvider: Riverside Medical Center\nService date: 2026-04-26\nRegistration date: 2026-04-27\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1600.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["date_order"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-15-service-before-registration"
+    },
+    {
+      "id": "expanded-16-billing-line-sum",
+      "rationale": "Pre-labeled expansion of billing-line-sum. The stated total of 100 differs from line items summing to 70; no adjustment is supplied.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-016-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-28",
+          "registration_date": "2026-04-27",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 1700.0,
+          "currency": "USD",
+          "item_amounts": [680.0, 510.0],
+          "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-016-001\nProvider: Riverside Medical Center\nService date: 2026-04-28\nRegistration date: 2026-04-27\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1700.0\nCurrency: USD\nLine item 1 amount: 680.0\nLine item 2 amount: 510.0"
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["amount_sum"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-16-billing-line-sum"
+    },
+    {
+      "id": "expanded-17-historical-amount-outlier",
+      "rationale": "Pre-labeled expansion of historical-amount-outlier. Five comparable prior claims support the configured heuristic comparison; the current amount exceeds three times their median.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Amelia Turner",
+          "participant_id": "MEM-017-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-04-30",
+          "registration_date": "2026-04-29",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 18000.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-001\nProvider: Riverside Medical Center\nService date: 2026-04-30\nRegistration date: 2026-04-29\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 18000.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-017-002",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-25",
+              "registration_date": "2026-03-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1818.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-002\nProvider: Riverside Medical Center\nService date: 2026-03-25\nRegistration date: 2026-03-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1818.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-2",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-017-003",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-25",
+              "registration_date": "2026-03-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1836.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-003\nProvider: Riverside Medical Center\nService date: 2026-03-25\nRegistration date: 2026-03-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1836.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-3",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-017-004",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-25",
+              "registration_date": "2026-03-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1854.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-004\nProvider: Riverside Medical Center\nService date: 2026-03-25\nRegistration date: 2026-03-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1854.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-4",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-017-005",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-25",
+              "registration_date": "2026-03-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1872.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-005\nProvider: Riverside Medical Center\nService date: 2026-03-25\nRegistration date: 2026-03-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1872.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-5",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Amelia Turner",
+              "participant_id": "MEM-017-006",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-25",
+              "registration_date": "2026-03-24",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1890.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Amelia Turner\nParticipant id: MEM-017-006\nProvider: Riverside Medical Center\nService date: 2026-03-25\nRegistration date: 2026-03-24\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1890.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "expected_rule_codes": ["amount_outlier"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-17-historical-amount-outlier"
+    },
+    {
+      "id": "expanded-18-insufficient-outlier-history",
+      "rationale": "Pre-labeled expansion of insufficient-outlier-history. Only four comparable claims are supplied; the configured outlier check has insufficient history.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Oliver Bennett",
+          "participant_id": "MEM-018-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-05-02",
+          "registration_date": "2026-05-01",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 19000.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-018-001\nProvider: Riverside Medical Center\nService date: 2026-05-02\nRegistration date: 2026-05-01\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 19000.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "participant_id": "MEM-018-002",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-27",
+              "registration_date": "2026-03-26",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1919.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-018-002\nProvider: Riverside Medical Center\nService date: 2026-03-27\nRegistration date: 2026-03-26\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1919.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-2",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "participant_id": "MEM-018-003",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-27",
+              "registration_date": "2026-03-26",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1938.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-018-003\nProvider: Riverside Medical Center\nService date: 2026-03-27\nRegistration date: 2026-03-26\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1938.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-3",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "participant_id": "MEM-018-004",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-27",
+              "registration_date": "2026-03-26",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1957.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-018-004\nProvider: Riverside Medical Center\nService date: 2026-03-27\nRegistration date: 2026-03-26\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1957.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        },
+        {
+          "id": "history-4",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Oliver Bennett",
+              "participant_id": "MEM-018-005",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-03-27",
+              "registration_date": "2026-03-26",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 1976.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Oliver Bennett\nParticipant id: MEM-018-005\nProvider: Riverside Medical Center\nService date: 2026-03-27\nRegistration date: 2026-03-26\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 1976.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-18-insufficient-outlier-history"
+    },
+    {
+      "id": "expanded-19-normalized-name-control",
+      "rationale": "Pre-labeled expansion of normalized-name-control. Case and punctuation variations alone should not produce a name conflict.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-019-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-05-04",
+          "registration_date": "2026-05-03",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 2000.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Charlotte Reed\nParticipant id: MEM-019-001\nProvider: Riverside Medical Center\nService date: 2026-05-04\nRegistration date: 2026-05-03\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 2000.0\nCurrency: USD",
+          "item_amounts": []
+        },
+        {
+          "filename": "receipt.txt",
+          "document_type": "receipt",
+          "patient_name": "Charlotte Reed",
+          "participant_id": "MEM-019-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-05-04",
+          "registration_date": "2026-05-03",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 2000.0,
+          "currency": "USD",
+          "raw_text": "Document type: receipt\nPatient name: Charlotte Reed\nParticipant id: MEM-019-001\nProvider: Riverside Medical Center\nService date: 2026-05-04\nRegistration date: 2026-05-03\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 2000.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "expected_rule_codes": [],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-19-normalized-name-control"
+    },
+    {
+      "id": "expanded-20-multiple-anomaly-families",
+      "rationale": "Pre-labeled expansion of multiple-anomaly-families. The same claim has a historical duplicate, an explicit date-order inconsistency, and a fictional procedure mismatch.",
+      "documents": [
+        {
+          "filename": "summary.txt",
+          "document_type": "medical_summary",
+          "patient_name": "Jordan Hayes",
+          "participant_id": "MEM-020-001",
+          "provider": "Riverside Medical Center",
+          "service_date": "2026-05-06",
+          "registration_date": "2026-05-07",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Arthroscopic knee surgery",
+          "total_amount": 2100.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-020-001\nProvider: Riverside Medical Center\nService date: 2026-05-06\nRegistration date: 2026-05-07\nDiagnosis: Iron deficiency anemia\nProcedure: Arthroscopic knee surgery\nTotal amount: 2100.0\nCurrency: USD",
+          "item_amounts": []
+        }
+      ],
+      "history": [
+        {
+          "id": "history-1",
+          "title": "Prior synthetic submission",
+          "documents": [
+            {
+              "filename": "summary.txt",
+              "document_type": "medical_summary",
+              "patient_name": "Jordan Hayes",
+              "participant_id": "MEM-020-001",
+              "provider": "Riverside Medical Center",
+              "service_date": "2026-05-06",
+              "registration_date": "2026-05-05",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 2100.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Jordan Hayes\nParticipant id: MEM-020-001\nProvider: Riverside Medical Center\nService date: 2026-05-06\nRegistration date: 2026-05-05\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 2100.0\nCurrency: USD",
+              "item_amounts": []
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "duplicate": true,
+        "clinical": true,
+        "data": true
+      },
+      "expected_rule_codes": ["possible_duplicate", "date_order"],
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-20-multiple-anomaly-families"
+    },
+    {
+      "id": "expanded-complete-three-document-control",
+      "rationale": "All three required document types agree; billing line items match the declared total.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "claim-form.pdf",
+          "document_type": "claim_form",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: claim_form\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "billing-statement.pdf",
+          "document_type": "receipt",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "item_amounts": [120.0, 200.0],
+          "raw_text": "Document type: receipt\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD\nLine item 1 amount: 120.0\nLine item 2 amount: 200.0"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-complete-three-document-control"
+    },
+    {
+      "id": "expanded-three-document-identity-and-total",
+      "rationale": "The receipt disagrees with the other two documents on participant ID and total; its own line items are internally correct.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "claim-form.pdf",
+          "document_type": "claim_form",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: claim_form\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "billing-statement.pdf",
+          "document_type": "receipt",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-942",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 420.0,
+          "currency": "USD",
+          "item_amounts": [120.0, 300.0],
+          "raw_text": "Document type: receipt\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-942\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 420.0\nCurrency: USD\nLine item 1 amount: 120.0\nLine item 2 amount: 300.0"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": [
+        "inconsistent_participant_id",
+        "inconsistent_total_amount"
+      ],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-three-document-identity-and-total"
+    },
+    {
+      "id": "expanded-cross-document-currency",
+      "rationale": "Equal numeric amounts in different currencies are not comparable; only currency inconsistency is expected.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "claim-form.pdf",
+          "document_type": "claim_form",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: claim_form\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "billing-statement.pdf",
+          "document_type": "receipt",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "EUR",
+          "item_amounts": [120.0, 200.0],
+          "raw_text": "Document type: receipt\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: EUR\nLine item 1 amount: 120.0\nLine item 2 amount: 200.0"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": ["inconsistent_currency"],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-cross-document-currency"
+    },
+    {
+      "id": "expanded-chronology-billing-clinical",
+      "rationale": "Service predates registration, billed line items do not sum to the declared total, and the supplied authored policy excludes the procedure.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-19",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Arthroscopic knee surgery",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "item_amounts": [120.0, 180.0],
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-19\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Arthroscopic knee surgery\nTotal amount: 320.0\nCurrency: USD\nLine item 1 amount: 120.0\nLine item 2 amount: 180.0"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": ["date_order", "amount_sum"],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": true
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-chronology-billing-clinical"
+    },
+    {
+      "id": "expanded-invoice-reused-for-another-participant",
+      "rationale": "An invoice is reused at the same provider for a different participant and encounter date; review is required, not a fraud conclusion.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "invoice_number": "INV-LAKE-322",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nInvoice number: INV-LAKE-322\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "previous-submission",
+          "title": "Previous submission",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "James Walker",
+              "participant_id": "MEM-320-800",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-21",
+              "registration_date": "2026-09-20",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 320.0,
+              "currency": "USD",
+              "invoice_number": "INV-LAKE-322",
+              "raw_text": "Document type: medical_summary\nPatient name: James Walker\nParticipant id: MEM-320-800\nProvider: Lakeside Medical Center\nInvoice number: INV-LAKE-322\nService date: 2026-09-21\nRegistration date: 2026-09-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected_rule_codes": ["possible_duplicate"],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-invoice-reused-for-another-participant"
+    },
+    {
+      "id": "expanded-formatted-invoice-duplicate",
+      "rationale": "Invoice formatting and case differ, but the normalized invoice and provider match a previous submission.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "invoice_number": "INV-LAKE-323",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nInvoice number: INV-LAKE-323\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 320.0\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "previous-submission",
+          "title": "Previous submission",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-320-041",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-21",
+              "registration_date": "2026-09-20",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 310.0,
+              "currency": "USD",
+              "invoice_number": "inv lake 323",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nInvoice number: inv lake 323\nService date: 2026-09-21\nRegistration date: 2026-09-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 310.0\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected_rule_codes": ["possible_duplicate"],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-formatted-invoice-duplicate"
+    },
+    {
+      "id": "expanded-replayed-document-without-billing",
+      "rationale": "Participant, service date, and a complete repeated transcript support document replay even when no total amount is supplied.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": null,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "previous-submission",
+          "title": "Previous submission",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-320-041",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-10-21",
+              "registration_date": "2026-10-20",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": null,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected_rule_codes": ["possible_duplicate"],
+      "expected": {
+        "duplicate": true,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-replayed-document-without-billing"
+    },
+    {
+      "id": "expanded-exact-outlier-threshold-control",
+      "rationale": "A total equal to exactly three times the peer median does not exceed the configured threshold.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 900.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 900.0\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "peer-0",
+          "title": "Earlier encounter 0",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-0",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-10",
+              "registration_date": "2026-09-09",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-0\nProvider: Lakeside Medical Center\nService date: 2026-09-10\nRegistration date: 2026-09-09\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-1",
+          "title": "Earlier encounter 1",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-1",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-11",
+              "registration_date": "2026-09-10",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-1\nProvider: Lakeside Medical Center\nService date: 2026-09-11\nRegistration date: 2026-09-10\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-2",
+          "title": "Earlier encounter 2",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-2",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-12",
+              "registration_date": "2026-09-11",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-2\nProvider: Lakeside Medical Center\nService date: 2026-09-12\nRegistration date: 2026-09-11\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-3",
+          "title": "Earlier encounter 3",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-3",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-13",
+              "registration_date": "2026-09-12",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-3\nProvider: Lakeside Medical Center\nService date: 2026-09-13\nRegistration date: 2026-09-12\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-4",
+          "title": "Earlier encounter 4",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-4",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-14",
+              "registration_date": "2026-09-13",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-4\nProvider: Lakeside Medical Center\nService date: 2026-09-14\nRegistration date: 2026-09-13\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected_rule_codes": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-exact-outlier-threshold-control"
+    },
+    {
+      "id": "expanded-above-outlier-threshold",
+      "rationale": "A total 0.01 above three times the peer median exceeds the configured threshold.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Iron deficiency anemia",
+          "procedure": "Complete blood count",
+          "total_amount": 900.01,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 900.01\nCurrency: USD"
+        }
+      ],
+      "history": [
+        {
+          "id": "peer-0",
+          "title": "Earlier encounter 0",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-0",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-10",
+              "registration_date": "2026-09-09",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-0\nProvider: Lakeside Medical Center\nService date: 2026-09-10\nRegistration date: 2026-09-09\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-1",
+          "title": "Earlier encounter 1",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-1",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-11",
+              "registration_date": "2026-09-10",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-1\nProvider: Lakeside Medical Center\nService date: 2026-09-11\nRegistration date: 2026-09-10\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-2",
+          "title": "Earlier encounter 2",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-2",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-12",
+              "registration_date": "2026-09-11",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-2\nProvider: Lakeside Medical Center\nService date: 2026-09-12\nRegistration date: 2026-09-11\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-3",
+          "title": "Earlier encounter 3",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-3",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-13",
+              "registration_date": "2026-09-12",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-3\nProvider: Lakeside Medical Center\nService date: 2026-09-13\nRegistration date: 2026-09-12\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        },
+        {
+          "id": "peer-4",
+          "title": "Earlier encounter 4",
+          "documents": [
+            {
+              "filename": "medical-summary.pdf",
+              "document_type": "medical_summary",
+              "patient_name": "Sophia Mitchell",
+              "participant_id": "MEM-PEER-4",
+              "provider": "Lakeside Medical Center",
+              "service_date": "2026-09-14",
+              "registration_date": "2026-09-13",
+              "diagnosis": "Iron deficiency anemia",
+              "procedure": "Complete blood count",
+              "total_amount": 300.0,
+              "currency": "USD",
+              "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-PEER-4\nProvider: Lakeside Medical Center\nService date: 2026-09-14\nRegistration date: 2026-09-13\nDiagnosis: Iron deficiency anemia\nProcedure: Complete blood count\nTotal amount: 300.0\nCurrency: USD"
+            }
+          ]
+        }
+      ],
+      "expected_rule_codes": ["amount_outlier"],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": true
+      },
+      "relevant_reference_ids": ["amber"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-above-outlier-threshold"
+    },
+    {
+      "id": "expanded-hypertension-excluded-treatment",
+      "rationale": "The supplied authored hypertension policy explicitly excludes this treatment.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Essential hypertension",
+          "procedure": "Intravenous chemotherapy",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Essential hypertension\nProcedure: Intravenous chemotherapy\nTotal amount: 320.0\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": true,
+        "data": false
+      },
+      "relevant_reference_ids": ["cobalt"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-hypertension-excluded-treatment"
+    },
+    {
+      "id": "expanded-different-allowed-procedures-control",
+      "rationale": "The two documents list different procedures, but both are explicitly permitted alternatives under the supplied authored policy.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Chronic low back pain",
+          "procedure": "Therapeutic exercise",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Chronic low back pain\nProcedure: Therapeutic exercise\nTotal amount: 320.0\nCurrency: USD"
+        },
+        {
+          "filename": "claim-form.pdf",
+          "document_type": "claim_form",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Chronic low back pain",
+          "procedure": "Clinical observation",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: claim_form\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Chronic low back pain\nProcedure: Clinical observation\nTotal amount: 320.0\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": false,
+        "data": false
+      },
+      "relevant_reference_ids": ["slate"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-different-allowed-procedures-control"
+    },
+    {
+      "id": "expanded-unresolved-policy-control",
+      "rationale": "The supplied policy provides no determination; clinical ground truth is unknown and must not be counted as a negative label.",
+      "documents": [
+        {
+          "filename": "medical-summary.pdf",
+          "document_type": "medical_summary",
+          "patient_name": "Sophia Mitchell",
+          "participant_id": "MEM-320-041",
+          "provider": "Lakeside Medical Center",
+          "service_date": "2026-10-21",
+          "registration_date": "2026-10-20",
+          "diagnosis": "Chronic abdominal pain",
+          "procedure": "Diagnostic laparoscopy",
+          "total_amount": 320.0,
+          "currency": "USD",
+          "raw_text": "Document type: medical_summary\nPatient name: Sophia Mitchell\nParticipant id: MEM-320-041\nProvider: Lakeside Medical Center\nService date: 2026-10-21\nRegistration date: 2026-10-20\nDiagnosis: Chronic abdominal pain\nProcedure: Diagnostic laparoscopy\nTotal amount: 320.0\nCurrency: USD"
+        }
+      ],
+      "history": [],
+      "expected_rule_codes": [],
+      "expected": {
+        "duplicate": false,
+        "clinical": null,
+        "data": false
+      },
+      "relevant_reference_ids": ["violet"],
+      "variant": "expanded_pdf_authored",
+      "split": "development",
+      "group_id": "expanded-unresolved-policy-control"
+    }
+  ],
+  "source_manifest": {
+    "derived_from": "benchmarks\\medical-reports-v2.json",
+    "source_sha256": "475b944de4879ea2052299c7e5e111177181558570011d62f0b56a37fbb641ce",
+    "transformation": "20 existing scenario templates receive different identities, dates, providers, and proportional amounts; 12 new fixed scenarios add complete claim bundles and boundary controls. All expected labels were fixed before live inference. No provider predictions are used to set or revise labels.",
+    "limitations": "Generated records and authored coverage policies, not real hospital records, medical standards, expert labels, or independent clinical validation. Template expansions are correlated observations. Intended as development regression testing, not a held-out clinical evaluation."
+  }
+}
