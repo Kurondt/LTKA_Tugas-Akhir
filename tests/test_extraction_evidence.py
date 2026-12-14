@@ -8,6 +8,7 @@ from ai_service.main import create_app
 from ai_service.models import Document
 from ai_service.provider import ExtractionEvidenceError, ModelClient
 from ai_service.rules import check_rules
+from tests.pdf_support import pdf_bytes
 
 
 @pytest.mark.parametrize("value", [None, "2027-02-08"])
@@ -67,7 +68,13 @@ def test_date_omission_is_an_extraction_error_instead_of_a_clean_claim(monkeypat
         result = client.post(
             "/internal/extract",
             files=[
-                ("files", ("claim.txt", b"Service date: 2027-02-07\nRegistration date: 2027-02-09"))
+                (
+                    "files",
+                    (
+                        "claim.pdf",
+                        pdf_bytes(b"Service date: 2027-02-07\nRegistration date: 2027-02-09"),
+                    ),
+                )
             ],
         )
     assert result.status_code == 502
@@ -142,7 +149,16 @@ def test_currency_hallucination_returns_extraction_error_instead_of_a_claim_find
     monkeypatch.setattr(app.state.model, "json", response)
     with TestClient(app) as client:
         result = client.post(
-            "/internal/extract", files=[("files", ("record.txt", b"Currency: EUR"))]
+            "/internal/extract",
+            files=[
+                (
+                    "files",
+                    (
+                        "record.pdf",
+                        pdf_bytes(b"Currency: EUR"),
+                    ),
+                )
+            ],
         )
     assert result.status_code == 502 and "currency could not be verified" in result.json()["detail"]
     assert "documents" not in result.json()

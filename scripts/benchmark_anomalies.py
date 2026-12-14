@@ -21,7 +21,7 @@ from ai_service.main import create_app
 from ai_service.models import Document
 from ai_service.provider import ModelErrorCode
 from scripts.benchmark_ai import Reference
-from scripts.benchmark_dataset import render_document, word_errors
+from scripts.benchmark_helpers import render_document, word_errors
 
 FAMILIES = ("duplicate", "clinical", "data")
 DATA_CODES = {
@@ -173,7 +173,7 @@ def evaluate(
                     filename = (
                         Path(source.filename).stem
                         + "."
-                        + ("txt" if format_name == "text" else format_name)
+                        + ("pdf" if format_name == "text" else format_name)
                     )
                     response = request(
                         "extraction",

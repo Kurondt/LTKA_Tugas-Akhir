@@ -1,31 +1,48 @@
 """Stateless AI worker. Application data is owned by the Go API and PostgreSQL."""
 
+import asyncio
 import hmac
 import json
 from typing import Annotated
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from ai_service.concurrency import gather_cancel_on_error
 from ai_service.config import Settings
 from ai_service.documents import MAX_BYTES, parse_labeled_text, read_pages
-from ai_service.models import ClaimRequest, Document
+from ai_service.models import (
+    ClaimRequest,
+    ClinicalReview,
+    ClinicalReviewStatus,
+    Document,
+    ReferenceChunk,
+)
 from ai_service.provider import ModelClient, ModelError
-from ai_service.retrieval import chunk_pages, retrieve
-from ai_service.rules import canonical, check_rules, risk_score
+from ai_service.retrieval import chunk_pages, claim_context, retrieve
+from ai_service.rules import canonical, check_rules, risk_score, verification_status
 
 
-class AnalysisInput(BaseModel):
+class ContextInput(BaseModel):
+    chunks: list[ReferenceChunk] = Field(default_factory=list, max_length=1000)
+
+    @field_validator("chunks")
+    @classmethod
+    def unique_sources(cls, value: list[ReferenceChunk]) -> list[ReferenceChunk]:
+        if len({chunk.id for chunk in value}) != len(value):
+            raise ValueError("Reference IDs must be unique.")
+        return value
+
+
+class AnalysisInput(ContextInput):
     claim: ClaimRequest
     history: list[dict] = Field(default_factory=list)
-    chunks: list[dict] = Field(default_factory=list)
 
 
-class ChatInput(BaseModel):
+class ChatInput(ContextInput):
     question: str = Field(min_length=3, max_length=2000)
     documents: list[Document] = Field(default_factory=list, max_length=10)
-    chunks: list[dict] = Field(default_factory=list)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     model = ModelClient(settings)
     app = FastAPI(title="Sentinel AI worker", version="0.2.0")
     app.state.model = model
+    file_slots = asyncio.Semaphore(settings.processing_concurrency)
 
     @app.middleware("http")
     async def verify_internal_token(request: Request, call_next):
@@ -89,7 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         }
 
     async def upload_pages(file: UploadFile):
-        name = (file.filename or "document.txt").replace("\\", "/").rsplit("/", 1)[-1][:200]
+        name = (file.filename or "document.pdf").replace("\\", "/").rsplit("/", 1)[-1][:200]
         content = await file.read(MAX_BYTES + 1)
         try:
             return name, await read_pages(name, content, model)
@@ -98,13 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             await file.close()
 
-    @app.post("/internal/extract")
-    async def extract(files: Annotated[list[UploadFile], File()]):
-        require_ai()
-        if not 1 <= len(files) <= 10:
-            raise HTTPException(422, "Upload 1–10 documents per claim.")
-        documents = []
-        for file in files:
+    async def extract_file(file: UploadFile) -> dict:
+        async with file_slots:
             name, pages = await upload_pages(file)
             text = "\n\n".join(pages)
             try:
@@ -117,7 +130,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 raise HTTPException(
                     422, "Invalid demo fields. Use YYYY-MM-DD dates and numeric amounts."
                 ) from exc
-            documents.append(doc.model_dump(mode="json"))
+            return doc.model_dump(mode="json")
+
+    @app.post("/internal/extract")
+    async def extract(files: Annotated[list[UploadFile], File()]):
+        require_ai()
+        if not 1 <= len(files) <= 10:
+            raise HTTPException(422, "Upload 1–10 documents per claim.")
+        documents = await gather_cancel_on_error(*(extract_file(file) for file in files))
         return {
             "documents": documents,
             "mode": "api" if settings.ai_ready else "parser_label_demo",
@@ -126,14 +146,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else "DEMO WITHOUT AI: only explicitly labeled fields are read.",
         }
 
+    async def prepare_file(file: UploadFile) -> list[dict]:
+        async with file_slots:
+            name, pages = await upload_pages(file)
+            return chunk_pages(name, pages)
+
     @app.post("/internal/knowledge/prepare")
     async def prepare_knowledge(files: Annotated[list[UploadFile], File()]):
         if not 1 <= len(files) <= 10:
             raise HTTPException(422, "Upload 1–10 references at a time.")
-        chunks = []
-        for file in files:
-            name, pages = await upload_pages(file)
-            chunks.extend(chunk_pages(name, pages))
+        prepared = await gather_cancel_on_error(*(prepare_file(file) for file in files))
+        chunks = [chunk for document_chunks in prepared for chunk in document_chunks]
         return {"chunks": chunks}
 
     @app.post("/internal/analyze")
@@ -144,12 +167,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, "The main mode requires use_ai=true.")
         findings = check_rules(request.documents, payload.history)
         projection = canonical(request.documents)
-        query = " ".join(
-            str(getattr(d, field) or "")
-            for d in request.documents
-            for field in ("diagnosis", "procedure")
+        references, assessments = claim_context(
+            request.documents, [c.model_dump() for c in payload.chunks]
         )
-        references = retrieve(query, payload.chunks)
         if not references and not settings.demo_mode:
             raise HTTPException(
                 422,
@@ -203,7 +223,34 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if missing_types:
             warnings.append("Missing document types: " + ", ".join(missing_types) + ".")
         score = risk_score(findings)
+        for assessment in assessments:
+            if assessment.status != "insufficient_evidence" and any(
+                f.origin == "model" and any(e.source == assessment.source for e in f.evidence)
+                for f in findings
+            ):
+                assessment.status = "findings_supported"
+                assessment.reason = (
+                    "A finding has verified quotations from this document and retrieved references."
+                )
+        review_status: ClinicalReviewStatus
+        if ai_status != "completed":
+            review_status = "not_run"
+        elif any(a.status == "findings_supported" for a in assessments):
+            review_status = "findings_supported"
+        elif not assessments or any(a.status == "insufficient_evidence" for a in assessments):
+            review_status = "insufficient_evidence"
+        else:
+            review_status = "no_supported_findings"
+        review = ClinicalReview(status=review_status, assessments=assessments)
+        if not assessments or any(a.status == "insufficient_evidence" for a in assessments):
+            warnings.append(
+                "Clinical evidence is incomplete for one or more documents. A low priority does not establish a valid claim."
+            )
         return {
+            "clinical_review": review.model_dump(),
+            "verification": verification_status(
+                request.documents, payload.history, findings, review.status
+            ),
             "documents": [d.model_dump(mode="json") for d in request.documents],
             "findings": [f.model_dump() for f in findings],
             "risk_score": score,
@@ -219,7 +266,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/internal/chat")
     async def chat(request: ChatInput):
         require_ai()
-        references = retrieve(request.question, request.chunks)
+        references = retrieve(request.question, [c.model_dump() for c in request.chunks])
         sources = {r["id"]: r["text"] for r in references}
         sources.update({f"doc:{i}": d.raw_text for i, d in enumerate(request.documents, 1)})
         if not sources:

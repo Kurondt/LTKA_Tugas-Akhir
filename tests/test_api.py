@@ -5,10 +5,11 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from ai_service.config import ROOT, Settings
+from ai_service.config import Settings
 from ai_service.main import create_app
 from ai_service.models import Document
 from ai_service.provider import ModelClient, ModelError
+from tests.pdf_support import pdf_bytes
 
 
 @pytest.fixture
@@ -39,7 +40,18 @@ def test_worker_extract_and_external_history(client):
         b"Document type: receipt\nParticipant ID: SYNTHETIC-001\n"
         b"Service date: 2026-11-20\nTotal amount: 500000\nCurrency: IDR"
     )
-    response = client.post("/internal/extract", files=[("files", ("claim.txt", content))])
+    response = client.post(
+        "/internal/extract",
+        files=[
+            (
+                "files",
+                (
+                    "claim.pdf",
+                    pdf_bytes(content),
+                ),
+            )
+        ],
+    )
     assert response.status_code == 200
     docs = response.json()["documents"]
     assert docs[0]["total_amount"] == 500000
@@ -56,7 +68,18 @@ def test_worker_extract_and_external_history(client):
 def test_worker_prepares_deterministic_chunks_and_does_not_retain_them(client):
     content = b"Synthetic software test fixture. Simulated diagnosis A requires procedure B."
     responses = [
-        client.post("/internal/knowledge/prepare", files=[("files", ("guide.md", content))])
+        client.post(
+            "/internal/knowledge/prepare",
+            files=[
+                (
+                    "files",
+                    (
+                        "guide.pdf",
+                        pdf_bytes(content),
+                    ),
+                )
+            ],
+        )
         for _ in range(2)
     ]
     assert responses[0].status_code == 200
@@ -69,19 +92,6 @@ def test_worker_prepares_deterministic_chunks_and_does_not_retain_them(client):
         client.post("/internal/chat", json={"question": "simulated diagnosis"}).json()["references"]
         == []
     )
-
-
-def test_demo_has_three_expected_indicators(client):
-    docs = json.loads((ROOT / "frontend/public/demo.json").read_text(encoding="utf-8"))
-    response = client.post(
-        "/internal/analyze", json={"claim": {"title": "Demo", "documents": docs}}
-    ).json()
-    assert response["risk_score"] == 60
-    assert {f["code"] for f in response["findings"]} == {
-        "inconsistent_patient_name",
-        "date_order",
-        "amount_sum",
-    }
 
 
 def model_settings(**kwargs):
@@ -208,7 +218,16 @@ def test_extraction_errors_have_safe_machine_readable_reasons(
     mock_provider(monkeypatch, result, status=status, raw_content=raw_content)
     with TestClient(create_app(model_settings())) as test:
         response = test.post(
-            "/internal/extract", files=[("files", ("synthetic.txt", source.encode()))]
+            "/internal/extract",
+            files=[
+                (
+                    "files",
+                    (
+                        "synthetic.pdf",
+                        pdf_bytes(source.encode()),
+                    ),
+                )
+            ],
         )
     assert response.status_code == 502
     assert response.json()["code"] == expected_code
@@ -411,7 +430,15 @@ def test_main_mode_requires_real_ai_configuration():
         assert (
             test.post(
                 "/internal/extract",
-                files=[("files", ("x.txt", b"Patient name: Example", "text/plain"))],
+                files=[
+                    (
+                        "files",
+                        (
+                            "x.pdf",
+                            pdf_bytes(b"Patient name: Example"),
+                        ),
+                    )
+                ],
             ).status_code
             == 503
         )

@@ -10,8 +10,8 @@ from scripts.pdf_fixtures import load_dataset, prepare
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", type=Path, default=ROOT / "benchmarks/anomalies-v1.json")
-    parser.add_argument("--output", type=Path, default=ROOT / "data/pdf-medical-reports/v1")
+    parser.add_argument("--suite", type=Path, default=ROOT / "benchmarks/medical-reports-v2.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "data/pdf-medical-reports/v2")
     args = parser.parse_args()
     try:
         prepare(args.suite.read_bytes(), args.output)

@@ -69,7 +69,7 @@ def test_ocr_scores_real_reader_output_against_unseen_gold_text(monkeypatch, sca
             benchmark.evaluate(
                 benchmark.load_scans(archive, 1)[0],
                 archive,
-                Settings(),
+                Settings(_env_file=None, vision_enabled=True),
             )
         )
     assert len(seen) == 1 and seen[0].startswith("data:image/png;base64,")

@@ -13,7 +13,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ai_service.documents import MAX_BYTES, MAX_PAGES
 from scripts.benchmark_anomalies import Suite
@@ -43,7 +43,7 @@ class PDFInputs(BaseModel):
 
 class PDFDataset(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    version: Literal["pdf-medical-reports-v1"] = "pdf-medical-reports-v1"
+    version: Literal["pdf-medical-reports-v1", "pdf-medical-reports-v2"] = "pdf-medical-reports-v2"
     source_suite_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     suite: Suite
     references: dict[str, PDFArtifact]
@@ -68,60 +68,146 @@ class PDFDataset(BaseModel):
 
 
 def render_report(text: str, *, reference: bool = False) -> bytes:
+    """Lay out supplied observations without inventing clinical or billing details."""
     output = io.BytesIO()
     document = SimpleDocTemplate(
         output,
         pagesize=A4,
-        leftMargin=48,
-        rightMargin=48,
-        topMargin=48,
+        leftMargin=42,
+        rightMargin=42,
+        topMargin=36,
         bottomMargin=48,
         title="Reference policy" if reference else "Medical report and claim summary",
-        author="Sentinel synthetic evaluation",
+        author="Sentinel",
         invariant=1,
     )
+    ink = colors.HexColor("#243746")
+    muted = colors.HexColor("#52616b")
+    rule = colors.HexColor("#cbd2d7")
+    body = ParagraphStyle("body", fontName="Helvetica", fontSize=10, leading=14)
     title = ParagraphStyle(
         "title",
+        parent=body,
         fontName="Helvetica-Bold",
-        fontSize=19,
-        leading=24,
-        textColor=colors.HexColor("#153e50"),
-        spaceAfter=12,
+        fontSize=20,
+        leading=25,
+        textColor=ink,
+        spaceBefore=14,
+        spaceAfter=14,
     )
-    body = ParagraphStyle("body", fontName="Helvetica", fontSize=10.5, leading=16, spaceAfter=6)
     notice = ParagraphStyle(
         "notice",
         parent=body,
         fontSize=8,
-        leading=12,
-        textColor=colors.HexColor("#52656e"),
-        spaceAfter=18,
+        leading=11,
+        textColor=muted,
+        spaceAfter=8,
     )
-    story = [
-        Paragraph("REFERENCE POLICY" if reference else "MEDICAL REPORT AND CLAIM SUMMARY", title),
-        Paragraph(
-            "SYNTHETIC SOFTWARE TEST FIXTURE - not a real patient record or clinical guidance.",
-            notice,
+    section = ParagraphStyle(
+        "section",
+        parent=body,
+        fontName="Helvetica-Bold",
+        fontSize=9,
+        leading=13,
+        textColor=ink,
+        spaceBefore=13,
+        spaceAfter=6,
+        keepWithNext=True,
+        borderWidth=0.5,
+        borderColor=rule,
+        borderPadding=5,
+        backColor=colors.HexColor("#eef1f3"),
+    )
+    label = ParagraphStyle("label", parent=body, fontName="Helvetica-Bold", textColor=muted)
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        key, colon, value = line.partition(":")
+        if colon:
+            fields.setdefault(key.strip().casefold(), value.strip())
+    facility = fields.get("provider") or "Medical Records Department"
+    document_title = {
+        "medical_summary": "MEDICAL REPORT",
+        "receipt": "BILLING STATEMENT",
+        "claim_form": "CLAIM SUBMISSION FORM",
+    }.get(fields.get("document type", ""), "MEDICAL RECORD")
+    letterhead = Table(
+        [
+            [
+                Paragraph(
+                    "SENTINEL REFERENCE LIBRARY" if reference else escape(facility),
+                    ParagraphStyle("facility", parent=title, fontSize=16, leading=20),
+                ),
+                Paragraph("MEDICAL RECORDS<br/>DOCUMENT SERVICES", notice),
+            ]
+        ],
+        colWidths=[document.width - 132, 132],
+        style=TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
+                ("LINEBELOW", (0, 0), (-1, -1), 1.2, ink),
+            ]
         ),
+    )
+    story: list[Flowable] = [
+        letterhead,
+        Paragraph("REFERENCE POLICY" if reference else document_title, title),
     ]
+    groups = {
+        "document type": "DOCUMENT CLASSIFICATION",
+        "patient name": "PATIENT IDENTIFICATION",
+        "participant id": "PATIENT IDENTIFICATION",
+        "invoice number": "BILLING SUMMARY",
+        "provider": "ENCOUNTER DETAILS",
+        "service date": "ENCOUNTER DETAILS",
+        "registration date": "ENCOUNTER DETAILS",
+        "diagnosis": "CLINICAL SUMMARY",
+        "procedure": "CLINICAL SUMMARY",
+        "total amount": "BILLING SUMMARY",
+        "currency": "BILLING SUMMARY",
+        "item amounts": "BILLING SUMMARY",
+        "line item 1 amount": "BILLING SUMMARY",
+        "line item 2 amount": "BILLING SUMMARY",
+    }
+    previous_group = ""
     for line in text.splitlines():
         if line.strip():
             key, colon, value = line.partition(":")
-            content = f"<b>{escape(key)}:</b>{escape(value)}" if colon else escape(line)
-            story.append(Paragraph(content, body))
+            group = groups.get(key.strip().casefold(), "RECORDED NOTES") if colon else ""
+            if group and not reference:
+                if group != previous_group:
+                    story.append(Paragraph(group, section))
+                previous_group = group
+                story.append(
+                    Table(
+                        [[Paragraph(f"{escape(key)}:", label), Paragraph(escape(value), body)]],
+                        colWidths=[145, document.width - 145],
+                        style=TableStyle(
+                            [
+                                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                                ("LINEBELOW", (0, 0), (-1, -1), 0.3, rule),
+                            ]
+                        ),
+                    )
+                )
+            else:
+                content = f"<b>{escape(key)}:</b>{escape(value)}" if colon else escape(line)
+                story.extend([Paragraph(content, body), Spacer(1, 6)])
         else:
             story.append(Spacer(1, 6))
 
-    def footer(canvas, _document):
-        canvas.setStrokeColor(colors.HexColor("#bccbd1"))
-        canvas.line(48, 36, A4[0] - 48, 36)
-        canvas.setFont("Helvetica", 8)
-        canvas.drawString(48, 24, "Sentinel | Synthetic evaluation document")
-        canvas.drawRightString(A4[0] - 48, 24, f"Page {canvas.getPageNumber()}")
-
     class ReportCanvas(Canvas):
         def showPage(self):
-            footer(self, document)
+            self.setStrokeColor(rule)
+            self.line(42, 36, A4[0] - 42, 36)
+            self.setFont("Helvetica", 8)
+            self.drawString(42, 24, "Medical Records Department | Encounter documentation")
+            self.drawRightString(A4[0] - 42, 24, f"Page {self.getPageNumber()}")
             super().showPage()
 
     document.build(story, canvasmaker=ReportCanvas)
@@ -166,8 +252,13 @@ def prepare(suite_bytes: bytes, destination: Path) -> PDFDataset:
         text = render_report(source, reference=reference)
         reader = PdfReader(io.BytesIO(text))
         transcript = "\n\n".join(p.extract_text().strip() for p in reader.pages)
-        if " ".join(source.split()) not in " ".join(transcript.split()):
-            raise ValueError("PDF layout did not preserve the complete source text.")
+        normalized = " ".join(transcript.split())
+        cursor = 0
+        for line in source.splitlines():
+            position = normalized.find(" ".join(line.split()), cursor)
+            if position < 0:
+                raise ValueError("PDF layout did not preserve the complete source text in order.")
+            cursor = position + len(" ".join(line.split()))
         files = {}
         for variant, content in (("text", text), ("scan", raster_pdf(text))):
             relative = (
@@ -192,7 +283,7 @@ def prepare(suite_bytes: bytes, destination: Path) -> PDFDataset:
         suite=suite,
         references=references,
         cases=cases,
-        limitations="Authored synthetic medical-report layouts and policy fixtures. Text PDFs and clean image-only PDFs share cases, so they are not independent observations. Gold JSON and transcripts are evaluation-only; current reports, historical reports, and references enter the worker as PDF uploads. No original hospital scans, independent clinical judgments, or fraud labels.",
+        limitations="Authored synthetic medical-report layouts and policy fixtures. Synthetic provenance is recorded here, not printed on PDF pages. Clinical terminology does not make the authored coverage criteria validated clinical guidance. Text PDFs and clean image-only PDFs share cases, so they are not independent observations. Gold JSON and transcripts are evaluation-only; current reports, historical reports, and references enter the worker as PDF uploads. No original hospital scans, independent clinical judgments, or fraud labels.",
     )
     (destination / "manifest.json").write_text(dataset.model_dump_json(indent=2), encoding="utf-8")
     return dataset

@@ -212,3 +212,52 @@ def risk_score(findings: list[Finding]) -> int:
     for finding in findings:
         by_code[finding.code] = max(by_code.get(finding.code, 0), weights[finding.severity])
     return min(100, sum(by_code.values()))
+
+
+def verification_status(
+    documents: list[Document], history: list[dict], findings: list[Finding], clinical_status: str
+) -> dict[str, str]:
+    """Distinguish unavailable comparisons from checks that produced no indicators."""
+    codes = {finding.code for finding in findings}
+    projection = canonical(documents)
+    identity_available = any(
+        sum(bool(getattr(document, field)) for document in documents) >= 2
+        for field in ("participant_id", "patient_name")
+    )
+    dates_available = bool(projection["service_date"] and projection["registration_date"])
+    duplicate_available = bool(history) and bool(
+        projection["invoice_number"]
+        and projection["provider"]
+        or projection["participant_id"]
+        and projection["service_date"]
+        and projection["total_amount"] is not None
+        and projection["currency"]
+    )
+    total_available = any(d.item_amounts and d.total_amount is not None for d in documents)
+    total_available = total_available or sum(d.total_amount is not None for d in documents) >= 2
+
+    def state(flag_codes: set[str], available: bool) -> str:
+        return (
+            "flagged"
+            if codes & flag_codes
+            else "no_flags"
+            if available
+            else "insufficient_evidence"
+        )
+
+    return {
+        "identity": state(
+            {"inconsistent_participant_id", "inconsistent_patient_name"}, identity_available
+        ),
+        "dates": state({"date_order", "inconsistent_service_date"}, dates_available),
+        "duplicate": state({"possible_duplicate"}, duplicate_available),
+        "total": state(
+            {"amount_sum", "amount_outlier", "inconsistent_total_amount", "inconsistent_currency"},
+            bool(total_available),
+        ),
+        "clinical": "flagged"
+        if clinical_status == "findings_supported"
+        else "no_flags"
+        if clinical_status == "no_supported_findings"
+        else "insufficient_evidence",
+    }

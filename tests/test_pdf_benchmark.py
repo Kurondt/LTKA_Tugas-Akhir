@@ -19,7 +19,7 @@ from scripts.pdf_fixtures import PDFDataset, load_dataset, prepare, read_pdf, re
 @pytest.fixture(scope="module")
 def prepared(tmp_path_factory):
     root = tmp_path_factory.mktemp("pdf-inputs") / "dataset"
-    source = Suite.model_validate_json((ROOT / "benchmarks/anomalies-v1.json").read_bytes())
+    source = Suite.model_validate_json((ROOT / "benchmarks/medical-reports-v2.json").read_bytes())
     data = prepare(source.model_dump_json().encode(), root)
     return root, data
 
@@ -84,7 +84,7 @@ def provider(monkeypatch, root, dataset, *, failing_history=False, changed_histo
         payload = json.loads(user)
         seen.append(payload)
         document = payload["documents"][0]
-        if document["procedure"] not in {"Amber surgery", "Cobalt infusion"}:
+        if document["procedure"] not in {"Arthroscopic knee surgery", "Intravenous chemotherapy"}:
             return {"findings": []}
         reference = next(
             r for r in payload["references"] if document["procedure"] in " ".join(r["text"].split())
@@ -95,8 +95,8 @@ def provider(monkeypatch, root, dataset, *, failing_history=False, changed_histo
                     "code": "clinical_mismatch",
                     "category": "Diagnosis and procedure",
                     "severity": "medium",
-                    "title": "Synthetic policy conflict",
-                    "explanation": "The fictional policy excludes this procedure.",
+                    "title": "Policy conflict",
+                    "explanation": "The supplied policy excludes this procedure.",
                     "evidence": [
                         {"source": "doc:1", "quote": document["procedure"]},
                         {"source": reference["id"], "quote": reference["text"]},
@@ -117,7 +117,7 @@ def test_prepared_inputs_are_real_text_and_image_only_pdfs(prepared):
     text = read_pdf(root, sample, "text")
     scan = read_pdf(root, sample, "scan")
     assert text.startswith(b"%PDF-") and scan.startswith(b"%PDF-")
-    assert "MEDICAL REPORT AND CLAIM SUMMARY" in PdfReader(io.BytesIO(text)).pages[0].extract_text()
+    assert "MEDICAL REPORT" in PdfReader(io.BytesIO(text)).pages[0].extract_text()
     assert PdfReader(io.BytesIO(scan)).pages[0].extract_text() == ""
     assert len(list(PdfReader(io.BytesIO(scan)).pages[0].images)) == 1
     with pytest.raises(ValueError):
@@ -133,6 +133,58 @@ def test_medical_report_wraps_long_records_across_real_pages():
     assert len(pdf.pages) >= 2
     extracted = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
     assert "Recorded observation 0:" in extracted and "Recorded observation 89:" in extracted
+
+
+def test_report_layout_preserves_source_values_and_does_not_invent_medical_details(prepared):
+    root, data = prepared
+    assert data.version == "pdf-medical-reports-v2"
+    for artifact in data.references.values():
+        assert all(
+            term not in artifact.transcript.casefold()
+            for term in ("fictional", "synthetic", "mock", "test fixture")
+        )
+    for case in data.suite.cases:
+        inputs = data.cases[case.id]
+        pairs = list(zip(inputs.documents, case.documents, strict=True))
+        for history in case.history:
+            pairs.extend(zip(inputs.history[history.id], history.documents, strict=True))
+        for artifact, source in pairs:
+            pdf = PdfReader(io.BytesIO(read_pdf(root, artifact, "text")))
+            transcript = " ".join(" ".join(p.extract_text().split()) for p in pdf.pages)
+            assert "PATIENT IDENTIFICATION" in transcript and "CLINICAL SUMMARY" in transcript
+            assert "BILLING SUMMARY" in transcript
+            assert case.id not in transcript and case.rationale not in transcript
+            for line in source.raw_text.splitlines():
+                assert " ".join(line.split()) in transcript
+            assert all(
+                term not in transcript for term in ("Blood pressure:", "Date of birth:", "Dr.")
+            )
+            assert all(
+                term not in transcript.casefold()
+                for term in ("fictional", "synthetic", "mock", "test fixture")
+            )
+
+
+def test_prior_pdf_dataset_version_remains_readable(prepared):
+    root, data = prepared
+    prior = data.model_dump(mode="json")
+    prior["version"] = "pdf-medical-reports-v1"
+    path = root / "prior-manifest.json"
+    path.write_text(json.dumps(prior), encoding="utf-8")
+    assert load_dataset(path).version == "pdf-medical-reports-v1"
+
+
+def test_v2_keeps_all_three_anomaly_scenarios_and_provenance(prepared):
+    _, data = prepared
+    prior = Suite.model_validate_json((ROOT / "benchmarks/anomalies-v1.json").read_bytes())
+    assert data.suite.label_origin == "developer_authored_synthetic"
+    assert "Synthetic provenance is recorded here" in data.limitations
+    for old, new in zip(prior.cases, data.suite.cases, strict=True):
+        assert old.id == new.id
+        assert old.expected == new.expected
+        assert old.expected_rule_codes == new.expected_rule_codes
+        assert len(old.documents) == len(new.documents)
+        assert len(old.history) == len(new.history)
 
 
 @pytest.mark.parametrize("problem", ["path", "checksum", "missing_history", "hidden_text"])

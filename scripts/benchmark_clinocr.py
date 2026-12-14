@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import hashlib
+import io
 import json
 import math
 import re
@@ -16,12 +17,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from PIL import Image
 from pydantic import BaseModel, TypeAdapter
 
 from ai_service.config import ROOT, Settings
 from ai_service.documents import MAX_BYTES, read_pages
 from ai_service.provider import ModelClient, ModelError
-from scripts.benchmark_dataset import word_errors
+from scripts.benchmark_helpers import word_errors
 from scripts.public_sources import pinned_download
 
 SOURCE_URL = (
@@ -92,7 +94,10 @@ async def evaluate(scan: Scan, archive: zipfile.ZipFile, settings: Settings) -> 
         "ground_truth_sha256": hashlib.sha256(gold_raw).hexdigest(),
     }
     try:
-        text = "\n".join(await read_pages("scan" + Path(scan.image).suffix, image, model))
+        with Image.open(io.BytesIO(image)) as source:
+            output = io.BytesIO()
+            source.convert("RGB").save(output, format="PDF", resolution=144)
+        text = "\n".join(await read_pages("scan.pdf", output.getvalue(), model))
         errors, _ = word_errors(gold, text)
         row.update(
             status="completed",

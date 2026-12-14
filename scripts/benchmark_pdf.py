@@ -17,7 +17,7 @@ from ai_service.config import ROOT, Settings
 from ai_service.main import create_app
 from ai_service.provider import ModelErrorCode
 from scripts.benchmark_anomalies import RULE_CODES, Case, ratio, summarize
-from scripts.benchmark_dataset import word_errors
+from scripts.benchmark_helpers import word_errors
 from scripts.pdf_fixtures import PDFArtifact, PDFDataset, Variant, load_dataset, read_pdf
 
 
@@ -218,7 +218,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true")
     parser.add_argument(
-        "--dataset", type=Path, default=ROOT / "data/pdf-medical-reports/v1/manifest.json"
+        "--dataset", type=Path, default=ROOT / "data/pdf-medical-reports/v2/manifest.json"
     )
     parser.add_argument("--variant", choices=["text", "scan", "both"], default="both")
     parser.add_argument("--concurrency", type=int, choices=range(1, 4), default=2)
@@ -264,6 +264,7 @@ def main() -> None:
         "git_revision": revision,
         "tracked_worktree_dirty": dirty,
         "metrics_version": "pdf-anomalies-v1",
+        "dataset_version": dataset.version,
         "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
         "source_suite_sha256": dataset.source_suite_sha256,
         "label_origin": dataset.suite.label_origin,
