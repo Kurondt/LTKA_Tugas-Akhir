@@ -114,6 +114,16 @@ jobs:
         with:
           dockerfile: frontend/Dockerfile
       - run: docker compose config --quiet
+      - name: Validate production configuration
+        env:
+          POSTGRES_PASSWORD: test-database-password
+          LLM_API_KEY: test-only-api-key
+          LLM_MODEL: test-model
+          INTERNAL_API_TOKEN: test-only-internal-token
+          BOOTSTRAP_ADMIN_USERNAME: test-admin
+          BOOTSTRAP_ADMIN_PASSWORD: test-admin-password
+          SITE_ADDRESS: sentinel.example.com
+        run: docker compose -f compose.yaml -f compose.production.yaml config --quiet
       - run: docker compose up --build --detach --wait
       - name: Verify frontend and API through Nginx
         run: |
