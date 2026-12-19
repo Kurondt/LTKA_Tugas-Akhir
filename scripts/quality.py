@@ -111,6 +111,7 @@ def main() -> None:
                 "--strict",
                 ".github",
                 "compose.yaml",
+                "compose.production.yaml",
                 ".pre-commit-config.yaml",
                 ".yamllint.yaml",
             )

@@ -62,10 +62,10 @@ repos:
         name: YAML lint
         entry: uv run --locked yamllint --strict
         language: system
-        files: ^(\.github/.*\.ya?ml|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml)$
+        files: ^(\.github/.*\.ya?ml|compose[^/]*\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml)$
       - id: config-format
         name: Repository configuration format check
         entry: npm --prefix frontend run format:config:check
         language: system
         pass_filenames: false
-        files: ^([^/]+\.md|compose\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml|\.github/.*\.(ya?ml|md)|\.vscode/.*\.json|benchmarks/.*\.json)$
+        files: ^([^/]+\.md|compose[^/]*\.yaml|\.pre-commit-config\.yaml|\.yamllint\.yaml|\.github/.*\.(ya?ml|md)|\.vscode/.*\.json|benchmarks/.*\.json)$

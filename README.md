@@ -138,6 +138,28 @@ Upload current claim documents as PDFs and index PDF references in the knowledge
 
 PDF uploads process up to three files concurrently. Scanned pages also use bounded parallel OCR, while the worker caps concurrent model requests at `PROCESSING_CONCURRENCY` across requests. The default is `3`; set it to `1` for providers that require serial requests. Results retain file and page order, and a failed batch cancels remaining asynchronous work. Searchable pages use their embedded text without OCR. Extraction still requires model inference, so provider response time affects latency. Apply configuration changes by recreating the AI service.
 
+### Server deployment
+
+Use `compose.production.yaml` with the base Compose file to publish Sentinel through HTTPS. Set `SITE_ADDRESS` to your public domain or IP and supply `LLM_API_KEY`, `LLM_MODEL`, a unique `POSTGRES_PASSWORD`, `INTERNAL_API_TOKEN`, `BOOTSTRAP_ADMIN_USERNAME`, and a strong `BOOTSTRAP_ADMIN_PASSWORD` in a server-only environment file with mode `0600`.
+
+```sh
+docker compose --env-file /path/to/server.env -f compose.yaml -f compose.production.yaml config --quiet
+docker compose --env-file /path/to/server.env -f compose.yaml -f compose.production.yaml up --build --detach --wait
+```
+
+The production override requires authentication, secure session cookies, and AI inference; it publishes only Caddy on TCP ports 80 and 443. PostgreSQL, the Go API, and the frontend remain on the container network. Keep those two public ports reachable for certificate issuance and HTTP-to-HTTPS redirects. Caddy uses the Let's Encrypt `shortlived` profile, which supports public IP certificates, and renews them automatically. Retain its certificate volumes as well as PostgreSQL and uploaded-PDF volumes. Services restart with Docker after a host reboot; service logs rotate automatically. Do not expose the application directly over HTTP or copy provider keys into frontend assets.
+
+For the included systemd unit, check out the application at `/opt/sentinel/app` and keep the private environment file at `/opt/sentinel/.env`. Build the images first using the command above with that environment path, then install the unit:
+
+```sh
+sudo install -m 0644 deploy/sentinel.service /etc/systemd/system/sentinel.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now sentinel.service
+sudo systemctl status sentinel.service
+```
+
+The repository contains configuration templates only. Keep real API keys, passwords, SSH keys, certificate private keys, database volumes, and login files outside Git. Environment variants and private-key files are ignored; `.env.example` remains a public template.
+
 ## Evaluation
 
 The primary evaluation target is anomaly detection on claims and their submission history. Track each of the three anomaly families separately; biomedical question-answering accuracy and OCR transcription quality are supporting measurements.

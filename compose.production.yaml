@@ -1,0 +1,94 @@
+name: sentinel
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a production database password}
+    logging: &service-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ai:
+    restart: unless-stopped
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:?Set the server-side model API key}
+      LLM_MODEL: ${LLM_MODEL:?Set the model ID}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set the internal API token}
+      DEMO_MODE: "false"
+    healthcheck:
+      test:
+        - CMD
+        - /app/.venv/bin/python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/internal/health', timeout=3).close()"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *service-logging
+
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      AUTH_ENABLED: "true"
+      COOKIE_SECURE: "true"
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?Set the internal API token}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:?Set the administrator username}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set the administrator password}
+    depends_on:
+      ai:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/api/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *service-logging
+
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging: *service-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set the public IP address or domain}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    logging: *service-logging
+
+volumes:
+  caddy_data:
+  caddy_config:
